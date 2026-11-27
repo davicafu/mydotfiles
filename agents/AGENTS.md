@@ -15,7 +15,7 @@ Before acting, match the task to a skill and load it; its steps replace your def
 
 | Task | Skill |
 |---|---|
-| Reviewing someone's PR or branch | `thermo-nuclear-code-quality-review`, plus `council-review` for a second, independent read |
+| Reviewing someone's PR or branch | `thermo-nuclear-code-quality-review`, plus `council-review` (standard depth; deep only when I ask) for a second, independent read |
 | Live production problem on ClickHouse | `clickhouse-cloud-ops` |
 | Standup summary of a day's work | `daily` |
 | Bug, failing test, unexpected behaviour, regression | `diagnosing-bugs` |
@@ -38,6 +38,13 @@ Before acting, match the task to a skill and load it; its steps replace your def
 | A task no installed skill covers, or I ask for a skill | `find-skills`: suggest the skill and its install command; install only when I say so |
 
 A project's instructions go in its AGENTS.md; its CLAUDE.md is a single `@AGENTS.md` line, so every agent reads the same file.
+
+## Subagents and models
+
+- Work directly by default. Spawn a subagent only for independent parallel work, or a broad search whose file dumps I don't need; at most one unless I or a skill ask for more.
+- Never delegate a single-file change, a read of a known path, or a grep.
+- Use the cheapest model that suffices (Claude names; other agents use their equivalent tier): `haiku` for search and exploration; `sonnet` for routine changes, CRUD and delegated independent tasks; `opus` for hard research, architecture and reviews; `fable` only when I ask or a skill says so. Always set the model explicitly when spawning, and tell me in one line which one and why.
+- Don't re-read files already in context. Keep progress reports short.
 
 ## Protocol
 
@@ -62,6 +69,7 @@ Review feedback, mine or a reviewer's, is checked against the code before acting
 - **Production is read-only.** Write statements, migrations, scaling and config changes are written out for me to run; you do not run them.
 - **Back up before replacing.** Before deleting or overwriting anything you did not create in this session, look at it and keep a copy.
 - **Secrets stay out of chat, commits and logs.** Point to where a credential is needed; I provide it.
+- **Chat drafts go in one plain fenced block.** Anything I will paste into Slack or another chat goes in a single ```text block with chat formatting written directly (`code`, *bold*, plain line breaks). Never a Markdown blockquote: its bar breaks copying.
 
 ## Memory
 
