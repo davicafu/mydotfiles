@@ -1,0 +1,26 @@
+onboarding = false
+
+[ui]
+status_indicators = "symbols"
+
+[theme]
+name = "kanagawa"
+auto_switch = false
+
+[ui.toast]
+delivery = "herdr"
+
+[ui.sound]
+enabled = true
+
+[[keys.command]]
+key = "prefix+u"
+type = "plugin_action"
+command = "local.claude-usage.popup"
+description = "Claude usage (popup)"
+
+[[keys.command]]
+key = "prefix+shift+u"
+type = "plugin_action"
+command = "local.claude-usage.bar"
+description = "Claude usage (barra inferior)"

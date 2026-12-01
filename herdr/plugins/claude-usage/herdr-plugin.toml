@@ -1,0 +1,34 @@
+id = "local.claude-usage"
+name = "Claude usage"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Claude /usage (sesión 5h, semanal, Fable) en un pane inferior o en un popup"
+platforms = ["macos", "linux"]
+
+# Barra fija: split abajo con una línea de resumen que se refresca sola.
+[[panes]]
+id = "bar"
+title = "Claude usage"
+placement = "split"
+command = ["sh", "usage.sh", "bar"]
+
+# Detalle completo de /usage, bajo demanda; se cierra con cualquier tecla.
+[[panes]]
+id = "popup"
+title = "Claude usage"
+placement = "popup"
+width = "80%"
+height = "80%"
+command = ["sh", "usage.sh", "popup"]
+
+[[actions]]
+id = "bar"
+title = "Claude usage: barra inferior"
+contexts = ["workspace"]
+command = ["sh", "open-bar.sh"]
+
+[[actions]]
+id = "popup"
+title = "Claude usage: popup"
+contexts = ["workspace"]
+command = ["sh", "open-popup.sh"]

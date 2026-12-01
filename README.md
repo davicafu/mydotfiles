@@ -66,7 +66,7 @@ Se puede ejecutar tantas veces como quieras porque solo aplica lo que falta:
 | `agents` | todas | sí | AI Agents: skills personales de `agents/skills` e instrucciones globales de `agents/AGENTS.md` para Claude Code, opencode, pi y Gentle Shell: los que encuentre en la máquina, también los instalados fuera del repo (ver nota), y cómo instalar los packs de skills de terceros (Matt Pocock, find-skills, Ponytail, Impeccable y diseño frontend siempre; React/web si hay Node, Go si hay Go y Tauri si hay Rust) |
 | `zed` | mac, linux | no | editor Zed (mac: cask; linux: script oficial en `~/.local`) |
 | `orca` | mac | no | Orca, orquestador de agentes de IA con app de escritorio y móvil (cask `stablyai/orca/orca`). Opcional: herdr hace lo mismo gastando mucha menos memoria |
-| `herdr` | todas | sí | [herdr](https://herdr.dev), orquestador de agentes de IA en TUI (fórmula `herdr`). Sustituye a Orca: gasta ~100 MB frente a ~1,4 GB, pero no tiene app móvil |
+| `herdr` | todas | sí | [herdr](https://herdr.dev), orquestador de agentes de IA en TUI (fórmula `herdr`). Sustituye a Orca: gasta ~100 MB frente a ~1,4 GB, pero no tiene app móvil. Enlaza `herdr/config.toml` y el plugin local `claude-usage` (barra inferior con el `/usage` de Claude en `prefix+shift+u`, popup en `prefix+u`) |
 | `monitorcontrol` | mac | no | MonitorControl, brillo y volumen de monitores externos (cask `monitorcontrol`) |
 
 **Herramientas CLI** (`install/modules/tools.sh`):
