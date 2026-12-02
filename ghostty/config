@@ -44,8 +44,9 @@ custom-shader = shaders/cursor_smear_gentleman.glsl
 # ~ con Option+ñ, | @ # \ [ ] { } €...). Por eso no se usa como Alt.
 macos-option-as-alt = false
 
-# Excepción: Option + f/h/j/k/l se envían como Meta para los atajos de tmux
-# (M-f ventana flotante, M-h/j/k/l moverse entre paneles)
+# Excepción: Option + b/f/h/j/k/l se envían como Meta
+# (M-b/M-f palabra anterior/siguiente en la shell, M-h/j/k/l moverse entre paneles en tmux y herdr)
+keybind = alt+b=esc:b
 keybind = alt+f=esc:f
 keybind = alt+h=esc:h
 keybind = alt+j=esc:j
@@ -55,6 +56,10 @@ keybind = alt+l=esc:l
 # Option + flechas pasan tal cual a tmux (paneles y ventanas)
 keybind = alt+left=unbind
 keybind = alt+right=unbind
+
+# Cmd+← manda ctrl+a (inicio de línea), que es el prefijo de tmux y herdr. Dos ctrl+a: tmux y
+# herdr lo pasan como un ctrl+a literal, y fuera de ellos ir dos veces al inicio no cambia nada.
+keybind = super+arrow_left=text:\x01\x01
 
 # Split Management
 keybind = alt+v=new_split:right
