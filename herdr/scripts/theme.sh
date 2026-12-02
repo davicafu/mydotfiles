@@ -2,7 +2,9 @@
 # Cambia el tema de herdr a uno de herdr/themes/*.toml (los mismos que tmux) y recarga.
 # Uso: theme.sh [nombre|random]. Sin argumento: fzf para elegir (popup prefix+t).
 # Sustituye el bloque entre "# >>> theme" y "# <<< theme" de herdr/config.toml.
-dir="$HOME/mydotfiles/herdr"
+# Trabaja sobre ~/.config/herdr (config.toml y themes/ son enlaces al repo que pone el
+# instalador): escribe a través del enlace, así el cambio queda en el repo.
+dir="$HOME/.config/herdr"
 cfg="$dir/config.toml"
 bin=${HERDR_BIN_PATH:-herdr}
 names=$(ls "$dir/themes" | sed 's/\.toml$//')
@@ -15,7 +17,7 @@ esac
 theme="$dir/themes/$pick.toml"
 [ -f "$theme" ] || { echo "No existe el tema: $pick ($names)" >&2; exit 1; }
 
-tmp=$(mktemp "$dir/.config.XXXXXX") || exit 1
+tmp=$(mktemp "${TMPDIR:-/tmp}/herdr-theme.XXXXXX") || exit 1
 awk -v f="$theme" '
   /^# >>> theme/ { print; while ((getline l < f) > 0) print l; skip = 1; next }
   /^# <<< theme/ { skip = 0 }

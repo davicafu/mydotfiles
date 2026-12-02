@@ -11,9 +11,9 @@ status_indicators = "symbols"
 # space-prs.sh y fable-usage.sh no imprimen nada: solo refrescan datos ($pr de cada space, Fable).
 tab_bar_right_separator = "  "
 tab_bar_right = [
-  { type = "command", command = "~/mydotfiles/herdr/scripts/usage-line.sh", interval_seconds = 30, timeout_seconds = 5 },
-  { type = "command", command = "~/mydotfiles/herdr/scripts/space-prs.sh", interval_seconds = 180, timeout_seconds = 120 },
-  { type = "command", command = "~/mydotfiles/herdr/scripts/fable-usage.sh", interval_seconds = 300, timeout_seconds = 30 },
+  { type = "command", command = "~/.config/herdr/scripts/usage-line.sh", interval_seconds = 30, timeout_seconds = 5 },
+  { type = "command", command = "~/.config/herdr/scripts/space-prs.sh", interval_seconds = 180, timeout_seconds = 120 },
+  { type = "command", command = "~/.config/herdr/scripts/fable-usage.sh", interval_seconds = 300, timeout_seconds = 30 },
 ]
 
 # $pr, $pr2, $pr3: PRs de las ramas del space (space-prs.sh), coloreada por lo que te toca hacer:
@@ -100,7 +100,7 @@ description = "Claude usage (popup)"
 [[keys.command]]
 key = "prefix+shift+o"
 type = "popup"
-command = "~/mydotfiles/herdr/scripts/open-worktrees.sh"
+command = "~/.config/herdr/scripts/open-worktrees.sh"
 width = "80%"
 height = "60%"
 description = "Abrir worktrees del repo como spaces"
@@ -108,7 +108,7 @@ description = "Abrir worktrees del repo como spaces"
 [[keys.command]]
 key = "prefix+t"
 type = "popup"
-command = "~/mydotfiles/herdr/scripts/theme.sh"
+command = "~/.config/herdr/scripts/theme.sh"
 width = 40
 height = 12
 description = "Elegir tema (los de tmux)"
@@ -116,7 +116,7 @@ description = "Elegir tema (los de tmux)"
 [[keys.command]]
 key = "prefix+shift+s"
 type = "shell"
-command = "~/mydotfiles/herdr/scripts/status-space.sh"
+command = "~/.config/herdr/scripts/status-space.sh"
 description = "Abrir panel de estado (uso de Claude y sistema) bajo los agentes"
 
 [[keys.command]]
@@ -124,7 +124,7 @@ key = "prefix+shift+v"
 type = "popup"
 width = "70%"
 height = "40%"
-command = "~/mydotfiles/herdr/scripts/open-pr.sh"
+command = "~/.config/herdr/scripts/open-pr.sh"
 description = "Abrir una PR del space activo (fzf si hay varias)"
 
 # Terminal flotante en el directorio del pane (como M-f en tmux); se cierra con exit o ctrl+d.
@@ -142,59 +142,59 @@ description = "Terminal flotante"
 [[keys.command]]
 key = "alt+h"
 type = "shell"
-command = "~/mydotfiles/herdr/scripts/nav.sh pane left"
+command = "~/.config/herdr/scripts/nav.sh pane left"
 description = "Pane left (Option)"
 
 [[keys.command]]
 key = "alt+j"
 type = "shell"
-command = "~/mydotfiles/herdr/scripts/nav.sh pane down"
+command = "~/.config/herdr/scripts/nav.sh pane down"
 description = "Pane down (Option)"
 
 [[keys.command]]
 key = "alt+k"
 type = "shell"
-command = "~/mydotfiles/herdr/scripts/nav.sh pane up"
+command = "~/.config/herdr/scripts/nav.sh pane up"
 description = "Pane up (Option)"
 
 [[keys.command]]
 key = "alt+l"
 type = "shell"
-command = "~/mydotfiles/herdr/scripts/nav.sh pane right"
+command = "~/.config/herdr/scripts/nav.sh pane right"
 description = "Pane right (Option)"
 
 [[keys.command]]
 key = "alt+left"
 type = "shell"
-command = "~/mydotfiles/herdr/scripts/nav.sh pane left"
+command = "~/.config/herdr/scripts/nav.sh pane left"
 description = "Pane left (Option)"
 
 [[keys.command]]
 key = "alt+down"
 type = "shell"
-command = "~/mydotfiles/herdr/scripts/nav.sh pane down"
+command = "~/.config/herdr/scripts/nav.sh pane down"
 description = "Pane down (Option)"
 
 [[keys.command]]
 key = "alt+up"
 type = "shell"
-command = "~/mydotfiles/herdr/scripts/nav.sh pane up"
+command = "~/.config/herdr/scripts/nav.sh pane up"
 description = "Pane up (Option)"
 
 [[keys.command]]
 key = "alt+right"
 type = "shell"
-command = "~/mydotfiles/herdr/scripts/nav.sh pane right"
+command = "~/.config/herdr/scripts/nav.sh pane right"
 description = "Pane right (Option)"
 
 [[keys.command]]
 key = "alt+shift+left"
 type = "shell"
-command = "~/mydotfiles/herdr/scripts/nav.sh tab prev"
+command = "~/.config/herdr/scripts/nav.sh tab prev"
 description = "Pestaña anterior (Option+Shift)"
 
 [[keys.command]]
 key = "alt+shift+right"
 type = "shell"
-command = "~/mydotfiles/herdr/scripts/nav.sh tab next"
+command = "~/.config/herdr/scripts/nav.sh tab next"
 description = "Pestaña siguiente (Option+Shift)"

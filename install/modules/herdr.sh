@@ -38,6 +38,8 @@ herdr_status() {
   combine_status \
     "$(status_of herdr_ok)" \
     "$(link_status "$DOTFILES/herdr/config.toml" "$CONFIG_DIR/herdr/config.toml")" \
+    "$(link_status "$DOTFILES/herdr/scripts" "$CONFIG_DIR/herdr/scripts")" \
+    "$(link_status "$DOTFILES/herdr/themes" "$CONFIG_DIR/herdr/themes")" \
     "$(status_of herdr_plugin_linked)"
 }
 
@@ -73,7 +75,11 @@ herdr_install() {
   for tool in jq fzf gh; do has "$tool" || missing="$missing $tool"; done
   [[ -z "$missing" ]] || log_warn "Faltan para los scripts de herdr/scripts:$missing"
 
+  # scripts/ y themes/ antes que la config: config.toml los llama por ~/.config/herdr/...,
+  # así no depende de dónde esté clonado el repo
   run mkdir -p "$CONFIG_DIR/herdr"
+  link "$DOTFILES/herdr/scripts" "$CONFIG_DIR/herdr/scripts"
+  link "$DOTFILES/herdr/themes" "$CONFIG_DIR/herdr/themes"
   link "$DOTFILES/herdr/config.toml" "$CONFIG_DIR/herdr/config.toml"
   # Si hay un servidor en marcha, recarga la config (atajos nuevos) sin reiniciarlo
   [[ -n "$bin" ]] && run "$bin" server reload-config >/dev/null 2>&1 || true
