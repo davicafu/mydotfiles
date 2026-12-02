@@ -43,7 +43,10 @@ A project's instructions go in its AGENTS.md; its CLAUDE.md is a single `@AGENTS
 
 - Work directly by default. Spawn a subagent only for independent parallel work, or a broad search whose file dumps I don't need; at most one unless I or a skill ask for more.
 - Never delegate a single-file change, a read of a known path, or a grep.
-- Use the cheapest model that suffices (Claude names; other agents use their equivalent tier): `haiku` for search and exploration; `sonnet` for routine changes, CRUD and delegated independent tasks; `opus` for hard research, architecture and reviews; `fable` only when I ask or a skill says so. Always set the model explicitly when spawning, and tell me in one line which one and why.
+- Use the cheapest model that suffices (Claude names; other agents use their equivalent tier): `haiku` for search and exploration; `sonnet` for routine changes, CRUD and delegated independent tasks; `opus` for hard research, architecture and reviews; `fable` only when I ask, a skill says so, or to verify `opus` work. Always set the model explicitly when spawning, and tell me in one line which one and why.
+- Set the effort with the model, where the agent tool accepts it: `low` for search and exploration, `medium` for routine changes, `high` for hard research, architecture, reviews and verification.
+- An independent verifier never runs on the model that wrote the change: `sonnet` work is checked by `opus`, `opus` work by `fable`.
+- When a tool already routes models per role (e.g. gentle-ai's Configure Models), its table wins over the model and effort rules here.
 - Don't re-read files already in context. Keep progress reports short.
 
 ## Protocol
