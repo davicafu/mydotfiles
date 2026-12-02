@@ -1,0 +1,4 @@
+# Lo que Karabiner-Elements escribe junto a la config: copias suyas y de install.sh
+automatic_backups/
+karabiner.json.backup-*
+karabiner.json.bak-*
