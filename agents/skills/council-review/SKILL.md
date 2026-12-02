@@ -14,7 +14,7 @@ Two members in addition to your own review, at one of two depths:
 | Depth | When | Opus | Fable |
 |---|---|---|---|
 | Standard (default) | Any council review not asked to go deep | `opus`, effort `high` | `fable`, effort `medium` |
-| Deep | The user asks for a deep, thorough or xhigh review | `opus`, effort `xhigh` | `fable`, effort `high` |
+| Deep | The user asks for a deep, thorough or xhigh review | `opus`, effort `high` | `fable`, effort `xhigh` |
 
 If a Codex CLI is installed, a deep review may add it as a third member with `xhigh` reasoning; never assume it is there.
 
@@ -35,8 +35,8 @@ Standard: run both members as Claude Code subagents straight away, in one messag
 Deep: try pi first, from the reviewed repository, with separate task-specific sessions:
 
 ```bash
-pi -p --approve --session /tmp/council-review-<task>-fable.jsonl --model anthropic/claude-fable-5-1 --thinking high "Run thermo-nuclear-code-quality-review independently. <scope and context>. Do not delegate."
-pi -p --approve --session /tmp/council-review-<task>-opus.jsonl --model anthropic/claude-opus-5-5 --thinking xhigh "Run thermo-nuclear-code-quality-review independently. <scope and context>. Do not delegate."
+pi -p --approve --session /tmp/council-review-<task>-fable.jsonl --model anthropic/claude-fable-5-2 --thinking xhigh "Run thermo-nuclear-code-quality-review independently. <scope and context>. Do not delegate."
+pi -p --approve --session /tmp/council-review-<task>-opus.jsonl --model anthropic/claude-opus-5-5 --thinking high "Run thermo-nuclear-code-quality-review independently. <scope and context>. Do not delegate."
 ```
 
 pi can exit 0 even when the API call failed, so check each member's output, not the exit code. If the output has no review, contains `"type":"error"`, or shows a 429/`rate_limit_error`, spend-limit, auth or connection error, rerun that member as a Claude Code subagent at the deep model and effort, without asking. If one member fails for a quota or spend reason, skip pi for the other and go straight to a subagent. In the consolidated review, say which members ran as subagents and why.
