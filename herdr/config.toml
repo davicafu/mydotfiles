@@ -17,8 +17,9 @@ tab_bar_right = [
 ]
 
 # $pr, $pr2, $pr3: PRs de las ramas del space (space-prs.sh), coloreada por lo que te toca hacer:
-# rojo = actuar (CI falla o piden cambios), amarillo = esperar CI, verde = aprobada, lista para
-# mergear, violeta = mergeada (como git), apagado = draft o cerrada; en review, color normal.
+# rojo = actuar (CI falla, piden cambios o la merge queue la echa), azul = aprobada con CI en
+# curso, verde = aprobada con CI verde, amarillo = en la merge queue, violeta = mergeada (como
+# git), apagado = draft o cerrada; en review, color normal (con o sin CI en curso).
 [ui.sidebar.spaces]
 rows = [
   ["state_icon", "workspace"],
@@ -29,7 +30,8 @@ rows = [
     { contains = "✗", fg = "#E46876", bold = true },
     { contains = "cambios", fg = "#E46876", bold = true },
     { contains = "draft", dim = true },
-    { contains = "◐", fg = "#E6C384" },
+    { contains = "en cola", fg = "#E6C384", bold = true },
+    { contains = "◐ aprobada", fg = "#7FB4CA", bold = true },
     { contains = "aprobada", fg = "#98BB6C", bold = true },
   ] }],
   [{ token = "$pr2", dim = false, rules = [
@@ -38,7 +40,8 @@ rows = [
     { contains = "✗", fg = "#E46876", bold = true },
     { contains = "cambios", fg = "#E46876", bold = true },
     { contains = "draft", dim = true },
-    { contains = "◐", fg = "#E6C384" },
+    { contains = "en cola", fg = "#E6C384", bold = true },
+    { contains = "◐ aprobada", fg = "#7FB4CA", bold = true },
     { contains = "aprobada", fg = "#98BB6C", bold = true },
   ] }],
   [{ token = "$pr3", dim = false, rules = [
@@ -47,7 +50,8 @@ rows = [
     { contains = "✗", fg = "#E46876", bold = true },
     { contains = "cambios", fg = "#E46876", bold = true },
     { contains = "draft", dim = true },
-    { contains = "◐", fg = "#E6C384" },
+    { contains = "en cola", fg = "#E6C384", bold = true },
+    { contains = "◐ aprobada", fg = "#7FB4CA", bold = true },
     { contains = "aprobada", fg = "#98BB6C", bold = true },
   ] }],
 ]

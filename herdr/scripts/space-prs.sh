@@ -1,7 +1,8 @@
 #!/bin/sh
 # Publica las PRs de cada space como metadatos del workspace ($pr, $pr2, $pr3) para las filas
 # de spaces del sidebar (ui.sidebar.spaces.rows). Una PR por rama distinta entre los panes del
-# space (sin main/master). Ejemplo: "#1234 ✓ aprobada", "#1234 ✗ draft".
+# space (sin main/master). Ejemplo: "#1234 ✓ aprobada", "#1234 ◐ en cola 27", "#1234 ✗ draft".
+# "en cola N" = en la merge queue en la posición N; "✗ cola" = la cola la va a echar (UNMERGEABLE).
 # Guarda además la lista en ~/.cache/herdr-space-prs/<workspace>.tsv para open-pr.sh.
 # Lo lanza herdr como entrada `command` de ui.tab_bar_right; no imprime nada, así la entrada
 # no ocupa sitio en la barra.
@@ -24,8 +25,16 @@ for ws in $(printf '%s\n' "$panes" | cut -f1 | sort -u); do
   : > "$cache/$ws.tsv.tmp"
   printf '%s\n' "$branches" | while IFS="$tab" read -r branch cwd; do
     [ -n "$branch" ] || continue
-    (cd "$cwd" && gh pr view "$branch" --json number,url,title,state,isDraft,reviewDecision,statusCheckRollup 2>/dev/null) |
-      jq -r --arg b "$branch" '
+    pr=$(cd "$cwd" && gh pr view "$branch" --json number,url,title,state,isDraft,reviewDecision,statusCheckRollup 2>/dev/null) || continue
+    # gh pr view no da la cola de merge: GraphQL, solo para PRs abiertas. Vacío si no está en cola.
+    queue=""
+    if [ "$(printf '%s' "$pr" | jq -r .state)" = OPEN ]; then
+      queue=$(cd "$cwd" && gh api graphql -F owner='{owner}' -F name='{repo}' -F n="$(printf '%s' "$pr" | jq -r .number)" \
+        -f query='query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){mergeQueueEntry{state position}}}}' \
+        --jq '.data.repository.pullRequest.mergeQueueEntry // empty | "\(.state) \(.position)"' 2>/dev/null)
+    fi
+    printf '%s' "$pr" |
+      jq -r --arg b "$branch" --arg q "$queue" '
         ([.statusCheckRollup[]? | (.conclusion // .state // "") | ascii_upcase]) as $c
         | (if   any($c[]; . == "FAILURE" or . == "ERROR" or . == "TIMED_OUT" or . == "ACTION_REQUIRED") then "✗"
            elif any($c[]; . == "" or . == "PENDING" or . == "IN_PROGRESS" or . == "QUEUED" or . == "EXPECTED") then "◐"
@@ -33,6 +42,8 @@ for ws in $(printf '%s\n' "$panes" | cut -f1 | sort -u); do
         | (if .state == "MERGED" then "merged"
            elif .state == "CLOSED" then "cerrada"
            elif .isDraft then "draft"
+           elif ($q | startswith("UNMERGEABLE")) then "✗ cola"
+           elif $q != "" then "en cola \($q | split(" ")[1])"
            elif .reviewDecision == "APPROVED" then "aprobada"
            elif .reviewDecision == "CHANGES_REQUESTED" then "cambios"
            else "review" end) as $st
