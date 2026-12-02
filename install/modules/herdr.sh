@@ -1,6 +1,9 @@
 # herdr (multiplexor de agentes de IA en la terminal). Formula de homebrew-core.
-# Con la config de herdr/config.toml (tema, atajos prefix+u / prefix+shift+u) y el
-# plugin local claude-usage: barra inferior y popup con el /usage de Claude Code.
+# Con la config de herdr/config.toml (atajos, barra de pestañas, filas del sidebar, temas de
+# herdr/themes), los scripts de herdr/scripts (uso de Claude, PRs por space, panel de estado,
+# worktrees, navegación; necesitan jq, fzf y gh), el plugin local claude-usage (popup con el
+# /usage de Claude Code, prefix+u) y la integración oficial de herdr con Claude Code (hook
+# SessionStart que informa a herdr del estado del agente).
 
 herdr_desc() { echo "herdr orquestador de agentes de IA en TUI"; }
 # Por defecto en todas las plataformas: gasta mucha menos memoria que Orca
@@ -21,6 +24,14 @@ herdr_plugin_linked() {
   [[ -n "$bin" ]] || return 1
   out="$("$bin" plugin list 2>/dev/null)" || return 1
   [[ "$out" == *"$HERDR_PLUGIN_ID"*"[local:$HERDR_PLUGIN_SRC]"* ]]
+}
+
+# `herdr integration status` imprime "claude: current (vN) (...)" cuando está al día
+herdr_claude_integration_ok() {
+  local bin out; bin="$(herdr_bin)"
+  [[ -n "$bin" ]] || return 1
+  out="$("$bin" integration status 2>/dev/null)" || return 1
+  [[ "$out" == *"claude: current"* ]]
 }
 
 herdr_status() {
@@ -47,6 +58,20 @@ herdr_install() {
   else
     run "$bin" plugin link "$HERDR_PLUGIN_SRC" && log_ok "Plugin $HERDR_PLUGIN_ID enlazado"
   fi
+
+  # Integración oficial con Claude Code: solo si Claude está instalado. La de los worktrees
+  # (claude/hooks) la pone el módulo claude.
+  if [[ -n "$bin" ]] && { has claude || [[ -x "$HOME/.local/bin/claude" ]]; }; then
+    if herdr_claude_integration_ok; then
+      log_skip "Integración de herdr con Claude Code ya al día"
+    else
+      run "$bin" integration install claude && log_ok "Integración de herdr con Claude Code instalada"
+    fi
+  fi
+
+  local tool missing=""
+  for tool in jq fzf gh; do has "$tool" || missing="$missing $tool"; done
+  [[ -z "$missing" ]] || log_warn "Faltan para los scripts de herdr/scripts:$missing"
 
   run mkdir -p "$CONFIG_DIR/herdr"
   link "$DOTFILES/herdr/config.toml" "$CONFIG_DIR/herdr/config.toml"
