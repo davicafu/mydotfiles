@@ -1,0 +1,10 @@
+# Gruvbox oscuro (built-in de herdr): amarillos y verdes cálidos, sin equivalente en tmux.
+[theme]
+name = "gruvbox"
+auto_switch = false
+
+# Fondos: sidebar un punto más oscuro que el tema; barra de pestañas y panes con el fondo de
+# la terminal (con color, la barra se ve más alta). Igual en todos los temas.
+[theme.custom]
+panel_bg = "reset"
+sidebar_bg = "#1d2021"

@@ -1,0 +1,16 @@
+# Sakura (acentos de ~/.config/tmux/themes/sakura.conf sobre la base rose-pine)
+[theme]
+name = "rose-pine"
+auto_switch = false
+
+# Fondos: sidebar un punto más oscuro que el tema; barra de pestañas y panes con el fondo de
+# la terminal (con color, la barra se ve más alta). Igual en todos los temas.
+[theme.custom]
+accent = "#e29eca"
+mauve = "#e29eca"
+red = "#ea83a5"
+teal = "#85b5ba"
+blue = "#7a88cf"
+text = "#c9c7cd"
+panel_bg = "reset"
+sidebar_bg = "#191724"

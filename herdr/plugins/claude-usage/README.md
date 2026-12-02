@@ -12,11 +12,11 @@ La hora final es la de la última lectura. Las horas de reset salen en zona loca
 
 | Atajo | Qué hace |
 |---|---|
-| `prefix+shift+u` | Abre la barra inferior (split abajo, se refresca cada 90 s) |
 | `prefix+u` | Popup con el `/usage` completo; cualquier tecla lo cierra |
 
-Cerrar la barra: `prefix+x` con el pane enfocado, o `herdr pane close <id>` (`herdr pane list`).
-Intervalo de la barra: variable `CLAUDE_USAGE_REFRESH` (segundos).
+El resumen siempre visible ya no es la barra inferior (la acción `bar` sigue en el plugin, sin
+atajo): está en la barra de pestañas (`herdr/scripts/usage-line.sh`) y en el panel de estado bajo
+los agentes (`herdr/scripts/status-agent.sh`, `prefix+shift+s`). Ver `herdr/config.toml`.
 
 ## Cómo funciona
 
@@ -30,7 +30,7 @@ Intervalo de la barra: variable `CLAUDE_USAGE_REFRESH` (segundos).
 
 ## Límites
 
-- La barra no baja de ~6 filas: herdr limita un split al 90 % de la altura. No hay forma de ponerla en la sidebar (sin pie ni UI de plugins en 0.9.5).
+- La barra inferior no baja de ~6 filas: herdr limita un split al 90 % de la altura.
 - Si caduca el sign-in de Claude (`claude auth login`), la barra muestra "sin datos de /usage".
 - El modo automático no sale en el statusline de las sesiones: el JSON no trae el modo de permisos.
 - Alternativa que sí mete cuota en la sidebar de agentes, por sesión: `levi-qiao/herdr-agent-usage` (no instalada).

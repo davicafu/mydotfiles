@@ -1,0 +1,9 @@
+[theme]
+name = "tokyo-night"
+auto_switch = false
+
+# Fondos: sidebar un punto más oscuro que el tema; barra de pestañas y panes con el fondo de
+# la terminal (con color, la barra se ve más alta). Igual en todos los temas.
+[theme.custom]
+panel_bg = "reset"
+sidebar_bg = "#16161e"

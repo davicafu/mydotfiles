@@ -1,11 +1,89 @@
 onboarding = false
 
+[keys]
+# ctrl+a como en tmux; ctrl+b sigue valiendo mientras me acostumbro. ctrl+a literal: ctrl+a ctrl+a.
+prefix = ["ctrl+a", "ctrl+b"]
+
 [ui]
 status_indicators = "symbols"
+# Derecha de la barra de pestañas: solo el uso de Claude (sistema y fecha van en el panel de estado).
+# Herdr no pinta colores aquí (quita los códigos de escape).
+# space-prs.sh y fable-usage.sh no imprimen nada: solo refrescan datos ($pr de cada space, Fable).
+tab_bar_right_separator = "  "
+tab_bar_right = [
+  { type = "command", command = "~/mydotfiles/herdr/scripts/usage-line.sh", interval_seconds = 30, timeout_seconds = 5 },
+  { type = "command", command = "~/mydotfiles/herdr/scripts/space-prs.sh", interval_seconds = 180, timeout_seconds = 120 },
+  { type = "command", command = "~/mydotfiles/herdr/scripts/fable-usage.sh", interval_seconds = 300, timeout_seconds = 30 },
+]
 
+# $pr, $pr2, $pr3: PRs de las ramas del space (space-prs.sh), coloreada por lo que te toca hacer:
+# rojo = actuar (CI falla o piden cambios), amarillo = esperar CI, verde = aprobada, lista para
+# mergear, violeta = mergeada (como git), apagado = draft o cerrada; en review, color normal.
+[ui.sidebar.spaces]
+rows = [
+  ["state_icon", "workspace"],
+  ["branch", "git_status"],
+  [{ token = "$pr", dim = false, rules = [
+    { contains = "merged", fg = "#957FB8" },
+    { contains = "cerrada", dim = true },
+    { contains = "✗", fg = "#E46876", bold = true },
+    { contains = "cambios", fg = "#E46876", bold = true },
+    { contains = "draft", dim = true },
+    { contains = "◐", fg = "#E6C384" },
+    { contains = "aprobada", fg = "#98BB6C", bold = true },
+  ] }],
+  [{ token = "$pr2", dim = false, rules = [
+    { contains = "merged", fg = "#957FB8" },
+    { contains = "cerrada", dim = true },
+    { contains = "✗", fg = "#E46876", bold = true },
+    { contains = "cambios", fg = "#E46876", bold = true },
+    { contains = "draft", dim = true },
+    { contains = "◐", fg = "#E6C384" },
+    { contains = "aprobada", fg = "#98BB6C", bold = true },
+  ] }],
+  [{ token = "$pr3", dim = false, rules = [
+    { contains = "merged", fg = "#957FB8" },
+    { contains = "cerrada", dim = true },
+    { contains = "✗", fg = "#E46876", bold = true },
+    { contains = "cambios", fg = "#E46876", bold = true },
+    { contains = "draft", dim = true },
+    { contains = "◐", fg = "#E6C384" },
+    { contains = "aprobada", fg = "#98BB6C", bold = true },
+  ] }],
+]
+
+# $model y $ctx: los publica claude/statusline.sh en cada respuesta.
+# Las filas $u5h…$bat son del panel de estado (scripts/status-agent.sh, prefix+shift+s), que
+# herdr ve como un agente "status": solo él tiene esos tokens, así que en el resto no salen.
+# (rows_by_agent solo admite agentes que herdr conoce.) El nivel va en un prefijo invisible
+# (U+2060): ninguno normal, uno ≥70 % (amarillo), dos ≥90 % (rojo); lo usan uso, $ctx, CPU y
+# presión de memoria. Resto: colores del tema kanagawa de tmux.
+[ui.sidebar.agents]
+rows = [
+  ["state_icon", "machine", "workspace", "tab"],
+  ["agent", { token = "$model", dim = true }, { token = "$ctx", dim = true, rules = [{ starts_with = "⁠⁠", fg = "#E46876", bold = true, dim = false }, { starts_with = "⁠", fg = "#E6C384" , dim = false }] }, { token = "$date", fg = "#7E9CD8" }],
+  [{ token = "$cu5h", fg = "#D97757", bold = true }, { token = "$pu5h", fg = "#98BB6C", rules = [{ starts_with = "⁠⁠", fg = "#E46876", bold = true }, { starts_with = "⁠", fg = "#E6C384" }] }],
+  [{ token = "$cusem", fg = "#D97757", bold = true }, { token = "$pusem", fg = "#98BB6C", rules = [{ starts_with = "⁠⁠", fg = "#E46876", bold = true }, { starts_with = "⁠", fg = "#E6C384" }] }],
+  [{ token = "$cufable", fg = "#D97757", bold = true }, { token = "$pufable", fg = "#98BB6C", rules = [{ starts_with = "⁠⁠", fg = "#E46876", bold = true }, { starts_with = "⁠", fg = "#E6C384" }] }],
+  [{ token = "$cpu", fg = "#dbbc7f", rules = [{ starts_with = "⁠⁠", fg = "#E46876", bold = true }, { starts_with = "⁠", fg = "#E6C384" }] }, { token = "$ram", fg = "#7fbbb3" }],
+  [{ token = "$mem", fg = "#938AA9", rules = [{ starts_with = "⁠⁠", fg = "#E46876", bold = true }, { starts_with = "⁠", fg = "#E6C384" }] }, { token = "$bat", fg = "#a7c080" }],
+]
+
+# >>> theme (lo reescribe herdr/scripts/theme.sh; temas en herdr/themes/)
 [theme]
 name = "kanagawa"
 auto_switch = false
+
+# Fondos: sidebar un punto más oscuro que el tema; barra de pestañas y panes con el fondo de
+# la terminal (con color, la barra se ve más alta). Igual en todos los temas.
+[theme.custom]
+panel_bg = "reset"
+sidebar_bg = "#16161D"
+# <<< theme
+
+# Worktrees nuevos (prefix+shift+g): <dir>/<repo>/<rama>
+[worktrees]
+directory = "~/code/factorial-worktrees"
 
 [ui.toast]
 delivery = "herdr"
@@ -20,7 +98,103 @@ command = "local.claude-usage.popup"
 description = "Claude usage (popup)"
 
 [[keys.command]]
-key = "prefix+shift+u"
-type = "plugin_action"
-command = "local.claude-usage.bar"
-description = "Claude usage (barra inferior)"
+key = "prefix+shift+o"
+type = "popup"
+command = "~/mydotfiles/herdr/scripts/open-worktrees.sh"
+width = "80%"
+height = "60%"
+description = "Abrir worktrees del repo como spaces"
+
+[[keys.command]]
+key = "prefix+t"
+type = "popup"
+command = "~/mydotfiles/herdr/scripts/theme.sh"
+width = 40
+height = 12
+description = "Elegir tema (los de tmux)"
+
+[[keys.command]]
+key = "prefix+shift+s"
+type = "shell"
+command = "~/mydotfiles/herdr/scripts/status-space.sh"
+description = "Abrir panel de estado (uso de Claude y sistema) bajo los agentes"
+
+[[keys.command]]
+key = "prefix+shift+v"
+type = "popup"
+width = "70%"
+height = "40%"
+command = "~/mydotfiles/herdr/scripts/open-pr.sh"
+description = "Abrir una PR del space activo (fzf si hay varias)"
+
+# Terminal flotante en el directorio del pane (como M-f en tmux); se cierra con exit o ctrl+d.
+[[keys.command]]
+key = "prefix+f"
+type = "popup"
+command = "exec ${SHELL:-zsh} -l"
+width = "80%"
+height = "80%"
+description = "Terminal flotante"
+
+# Navegación con Option como en tmux (scripts/nav.sh). Option+h/j/k/l y Option+flechas: panes;
+# Option+Shift+←/→: pestañas. prefix+h/j/k/l siguen igual. Option+b/f quedan para saltar palabras.
+
+[[keys.command]]
+key = "alt+h"
+type = "shell"
+command = "~/mydotfiles/herdr/scripts/nav.sh pane left"
+description = "Pane left (Option)"
+
+[[keys.command]]
+key = "alt+j"
+type = "shell"
+command = "~/mydotfiles/herdr/scripts/nav.sh pane down"
+description = "Pane down (Option)"
+
+[[keys.command]]
+key = "alt+k"
+type = "shell"
+command = "~/mydotfiles/herdr/scripts/nav.sh pane up"
+description = "Pane up (Option)"
+
+[[keys.command]]
+key = "alt+l"
+type = "shell"
+command = "~/mydotfiles/herdr/scripts/nav.sh pane right"
+description = "Pane right (Option)"
+
+[[keys.command]]
+key = "alt+left"
+type = "shell"
+command = "~/mydotfiles/herdr/scripts/nav.sh pane left"
+description = "Pane left (Option)"
+
+[[keys.command]]
+key = "alt+down"
+type = "shell"
+command = "~/mydotfiles/herdr/scripts/nav.sh pane down"
+description = "Pane down (Option)"
+
+[[keys.command]]
+key = "alt+up"
+type = "shell"
+command = "~/mydotfiles/herdr/scripts/nav.sh pane up"
+description = "Pane up (Option)"
+
+[[keys.command]]
+key = "alt+right"
+type = "shell"
+command = "~/mydotfiles/herdr/scripts/nav.sh pane right"
+description = "Pane right (Option)"
+
+[[keys.command]]
+key = "alt+shift+left"
+type = "shell"
+command = "~/mydotfiles/herdr/scripts/nav.sh tab prev"
+description = "Pestaña anterior (Option+Shift)"
+
+[[keys.command]]
+key = "alt+shift+right"
+type = "shell"
+command = "~/mydotfiles/herdr/scripts/nav.sh tab next"
+description = "Pestaña siguiente (Option+Shift)"

@@ -1,0 +1,27 @@
+# Everforest dark (mismos colores que ~/.config/tmux/themes/everforest.conf)
+[theme]
+name = "gruvbox"
+auto_switch = false
+
+# Fondos: sidebar un punto más oscuro que el tema; barra de pestañas y panes con el fondo de
+# la terminal (con color, la barra se ve más alta). Igual en todos los temas.
+[theme.custom]
+panel_bg = "reset"
+sidebar_bg = "#1e2326"
+active_row_bg = "#3d484d"
+selection_bg = "#475258"
+surface0 = "#343f44"
+surface1 = "#3d484d"
+surface_dim = "#232a2e"
+overlay0 = "#7a8478"
+overlay1 = "#859289"
+text = "#d3c6aa"
+subtext0 = "#9da9a0"
+accent = "#a7c080"
+green = "#a7c080"
+red = "#e67e80"
+yellow = "#dbbc7f"
+blue = "#7fbbb3"
+teal = "#83c092"
+mauve = "#d699b6"
+peach = "#e69875"
