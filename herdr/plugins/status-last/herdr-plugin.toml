@@ -1,0 +1,10 @@
+id = "local.status-last"
+name = "Status last"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Deja el space status el último de la lista al abrir otro"
+platforms = ["macos", "linux"]
+
+[[events]]
+on = "workspace.created"
+command = ["sh", "move-status-last.sh"]
