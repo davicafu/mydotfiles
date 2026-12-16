@@ -214,6 +214,34 @@ fetch_zip() {
 
 brewfile() { echo "$DOTFILES/install/brew/$1.Brewfile"; }
 
+# Homebrew sin lo que no hace falta para instalar: sin actualizarse solo en
+# cada `brew install` (se actualiza una vez por ejecución, brew_update_once),
+# sin limpieza al terminar y sin revisar ni actualizar lo que depende de lo
+# instalado.
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 \
+  HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 HOMEBREW_NO_ENV_HINTS=1
+
+# Una vez por ejecución, antes de la primera instalación. Cada módulo va en
+# una subshell, así que la marca es un fichero.
+brew_update_once() {
+  local mark="${TMPDIR:-/tmp}/mydotfiles-brew-update-$TIMESTAMP"
+  [[ -e "$mark" ]] && return 0
+  log_info "Actualizando el índice de Homebrew (una vez por ejecución)"
+  run brew update --quiet || log_warn "brew update falló: se instala con el índice que hay"
+  : >"$mark"
+}
+
+# Instala fórmulas (formula) o casks (cask) en una sola llamada, con la
+# salida de brew a la vista (descargas y progreso). Los nombres tap/nombre
+# añaden el tap solos.
+brew_install() {
+  local kind="$1"
+  shift
+  [[ $# -gt 0 ]] || return 0
+  brew_update_once
+  run brew install "--$kind" "$@"
+}
+
 # Fórmulas y casks instalados (nombre corto), en BREW_INSTALLED. `brew bundle
 # check` tarda ~0,4 s por Brewfile y el chequeo inicial lo lanzaba una vez por
 # módulo; `brew list` tarda centésimas. Se rellena en el shell actual (no
@@ -232,34 +260,42 @@ brew_has() {
   [[ "$BREW_INSTALLED" == *" ${1##*/} "* ]]
 }
 
-# true si todas las dependencias del Brewfile del módulo están instaladas
-# (las desactualizadas cuentan como instaladas). Solo mira las líneas brew y
-# cask: los tap no cuentan.
-brew_satisfied() {
+# Líneas brew y cask del Brewfile del módulo, como "brew nombre" o "cask
+# nombre". Los tap no hacen falta: brew los añade al instalar tap/nombre.
+brewfile_entries() {
   local kind name rest
-  has brew || return 1
   while read -r kind name rest; do
     case "$kind" in brew | cask) ;; *) continue ;; esac
     name="${name#\"}"
-    brew_has "${name%%\"*}" || return 1
+    echo "$kind ${name%%\"*}"
   done <"$(brewfile "$1")"
 }
 
+# true si todas las dependencias del Brewfile del módulo están instaladas
+# (las desactualizadas cuentan como instaladas).
+brew_satisfied() {
+  local kind name
+  has brew || return 1
+  while read -r kind name; do
+    brew_has "$name" || return 1
+  done < <(brewfile_entries "$1")
+}
+
 # Instala lo que falte del Brewfile del módulo sin actualizar lo ya instalado.
+# Con brew install directo y no brew bundle, que esconde la salida de brew.
 brew_bundle() {
-  local file
-  file="$(brewfile "$1")"
+  local kind name formulas="" casks=""
   if brew_satisfied "$1"; then
     log_skip "Paquetes de $1 ya instalados"
     return 0
   fi
-  if [[ "$DRY_RUN" == 1 ]]; then
-    # check sale con 1 cuando falta algo: es justo lo que queremos listar
-    { brew bundle check --verbose --no-upgrade --file="$file" 2>&1 || true; } |
-      sed -n 's/^→ /  [dry-run] brew bundle: /p'
-    return 0
-  fi
-  brew bundle install --no-upgrade --file="$file"
+  while read -r kind name; do
+    brew_has "$name" && continue
+    if [[ "$kind" == cask ]]; then casks="$casks $name"; else formulas="$formulas $name"; fi
+  done < <(brewfile_entries "$1")
+  log_info "Instalando con brew:$formulas$casks"
+  brew_install formula $formulas
+  brew_install cask $casks
   brew_cache_reset
   log_ok "Paquetes de $1 instalados"
 }

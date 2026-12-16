@@ -61,31 +61,8 @@ tools_status() {
   combine_status $statuses
 }
 
-# Instala una fórmula con un spinner y la salida de brew en el log (brew
-# install añade el tap solo si la fórmula es tap/nombre). Si falla, enseña
-# las últimas líneas.
-tools_brew_install() {
-  local title="$1" formula="$2" out="${LOG_FILE:-/dev/null}" rc
-  log_file "RUN   brew install $formula"
-  if [[ -t 1 ]]; then
-    gum spin --spinner dot --title "$title" -- \
-      bash -c 'brew install "$1" >>"$2" 2>&1' _ "$formula" "$out"
-  else
-    log_info "$title"
-    brew install "$formula" >>"$out" 2>&1
-  fi
-  rc=$?
-  if [[ $rc != 0 ]]; then
-    # Solo la salida de brew, sin las líneas propias del log (hh:mm:ss ...)
-    [[ "$out" != /dev/null ]] && grep -v '^[0-9][0-9]:[0-9][0-9]:[0-9][0-9] ' "$out" |
-      tail -n 5 | sed 's/^/    /' >&2
-    log_file "FAIL  ($rc) brew install $formula"
-  fi
-  return $rc
-}
-
 tools_install() {
-  local selected="" id missing="" failed="" total i=0
+  local selected="" id missing="" failed="" formulas=""
   for id in $(tools_selected); do
     if [[ -z "$(tools_field "$id" 1)" ]]; then
       log_warn "Herramienta desconocida o no disponible en $(os_kind): $id"
@@ -102,22 +79,29 @@ tools_install() {
     if [[ -z "$missing" ]]; then
       log_skip "Ya instaladas:$(printf ' %s' $selected)"
     else
-      total="$(echo $missing | wc -w | tr -d ' ')"
-      log_info "Instalando $total:$missing"
-      # De una en una para ver el progreso. Si falla alguna se sigue: al
-      # final se avisa de cuáles faltan.
-      for id in $missing; do
-        i=$((i + 1))
-        if [[ "$DRY_RUN" == 1 ]]; then
-          run brew install "$(tools_field "$id" 2)"
-        elif tools_brew_install "[$i/$total] $id" "$(tools_field "$id" 2)"; then
-          log_ok "[$i/$total] $id"
-        else
-          log_err "[$i/$total] No se pudo instalar $id (detalles en el log)"
-          failed="$failed $id"
-        fi
-      done
+      log_info "Instalando $(echo $missing | wc -w | tr -d ' '):$missing"
+      for id in $missing; do formulas="$formulas $(tools_field "$id" 2)"; done
+      # Todas en una llamada (brew descarga en paralelo). Si falla, las que
+      # falten van de una en una, para que una no deje sin las demás.
+      if ! brew_install formula $formulas; then
+        brew_cache_reset
+        for id in $missing; do
+          tools_is_installed "$id" && continue
+          log_info "Reintentando $id"
+          brew_install formula "$(tools_field "$id" 2)" || true
+        done
+      fi
       brew_cache_reset
+      if [[ "$DRY_RUN" != 1 ]]; then
+        for id in $missing; do
+          if tools_is_installed "$id"; then
+            log_ok "$id"
+          else
+            log_err "No se pudo instalar $id (detalles en el log)"
+            failed="$failed $id"
+          fi
+        done
+      fi
     fi
   fi
 

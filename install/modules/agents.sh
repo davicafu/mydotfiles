@@ -256,6 +256,7 @@ agents_packs_update() {
 # están todos, los actualiza.
 agents_packs_skills() {
   local id name repo skills marker targets cmd lines="" pending="" picked total i=0
+  local out pid rc jobs_list=""
   targets="$(agents_packs_targets)"
   if [[ -z "$targets" ]]; then
     log_info "No hay agentes: no se ofrecen skills de terceros"
@@ -295,18 +296,40 @@ agents_packs_skills() {
     return 0
   fi
   total="$(echo $picked | wc -w | tr -d ' ')"
+  # Cada pack tarda unos 4 s, casi todo red (clonar el repo y la auditoría
+  # de skills.sh): van todos a la vez y la salida de cada uno a un fichero.
+  out="$(mktemp -d "${TMPDIR:-/tmp}/mydotfiles-skills.XXXXXX")"
+  log_info "Instalando $total packs de skills a la vez:$(printf ' %s' $picked)"
   while IFS='|' read -r id name repo skills marker; do
     case " $picked " in *" $id "*) ;; *) continue ;; esac
-    i=$((i + 1))
-    log_info "[$i/$total] Skills de $name"
     case " $targets " in *" claude-code "*) agents_packs_backup_claude $skills $marker ;; esac
     cmd="$(agents_packs_cmd "$repo" "$skills" "$targets")"
-    if run bash -c "$cmd" </dev/null; then
-      log_ok "[$i/$total] Skills de $name (se actualizan con npx skills update)"
-    else
-      log_err "[$i/$total] No se pudieron instalar las skills de $name: $cmd"
-    fi
+    log_file "RUN   $cmd"
+    bash -c "$cmd" </dev/null >"$out/$id" 2>&1 &
+    jobs_list="$jobs_list$!|$id|$name|$marker|$cmd"$'\n'
   done < <(agents_packs)
+  while IFS='|' read -r pid id name marker cmd; do
+    [[ -n "$pid" ]] || continue
+    i=$((i + 1))
+    wait "$pid" && rc=0 || rc=$?
+    cat "$out/$id" >>"${LOG_FILE:-/dev/null}"
+    # Escriben a la vez en ~/.agents/.skill-lock.json y una escritura puede
+    # pisar otra: si el pack no quedó instalado o falta en el lock, se repite
+    # ya solo.
+    if [[ $rc == 0 ]] && agents_packs_installed "$marker" "$targets" &&
+      grep "\"$marker\"" "$HOME/.agents/.skill-lock.json" >/dev/null 2>&1; then
+      log_ok "[$i/$total] Skills de $name"
+    else
+      log_info "[$i/$total] Repitiendo las skills de $name"
+      if run bash -c "$cmd" </dev/null; then
+        log_ok "[$i/$total] Skills de $name"
+      else
+        log_err "[$i/$total] No se pudieron instalar las skills de $name: $cmd"
+      fi
+    fi
+  done <<<"$jobs_list"
+  rm -rf "$out"
+  log_info "Se actualizan con npx skills update -g"
 }
 
 # ── Por agente ───────────────────────────────────────────────────────────────
