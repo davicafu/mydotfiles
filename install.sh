@@ -300,6 +300,12 @@ install_modules() {
     fi
   done
 
+  # Pasos que necesitan todos los módulos ya instalados
+  (
+    set -e
+    agents_post_install
+  ) || log_warn "Skills de terceros con errores (detalles en el log)"
+
   echo
   log_file "RESULT ok:${done_list:- -} · errores:${failed:- -}"
   [[ -n "$done_list" ]] && gum style --foreground 2 "✓ Completado:$done_list"

@@ -26,8 +26,8 @@
 # la máquina a la vez, igual en todos: la copia queda en ~/.agents/skills
 # (opencode, pi y Gentle Shell) y skills.sh la enlaza en ~/.claude/skills
 # para Claude Code. Se ofrecen en una lista, con las que faltan marcadas, una
-# vez por ejecución y cuando ya están instalados los agentes; se actualizan
-# con npx skills update. Un pack con requisito (p. ej. go) solo se ofrece si
+# vez por ejecución y al final de todo (agents_post_install), cuando ya están
+# instalados todos los agentes de esa ejecución; si ya están, se actualizan. Un pack con requisito (p. ej. go) solo se ofrece si
 # está instalado.
 
 AGENTS_MD="$DOTFILES/agents/AGENTS.md"
@@ -193,13 +193,16 @@ agents_packs() {
   done <<<"$AGENTS_PACKS"
 }
 
-# Agentes de la máquina, con el nombre que usa skills.sh. pi escribe en
-# ~/.agents/skills, que leen pi y Gentle Shell.
+# Agentes para skills.sh. pi escribe en ~/.agents/skills, que leen opencode,
+# pi y Gentle Shell: con ese basta para los tres (opencode con su propio
+# nombre las duplicaría en ~/.config/opencode/skills). Claude Code necesita
+# su enlace en ~/.claude/skills.
 agents_packs_targets() {
   local t=""
   agents_present claude && t="claude-code"
-  agents_present opencode && t="${t:+$t }opencode"
-  if agents_present pi || agents_present gentleshell; then t="${t:+$t }pi"; fi
+  if agents_present opencode || agents_present pi || agents_present gentleshell; then
+    t="${t:+$t }pi"
+  fi
   echo "$t"
 }
 
@@ -328,12 +331,21 @@ agents_own_install() {
 # Base común + lo propio de un agente. Lo usan los módulos de cada agente.
 agents_setup_status() { combine_status "$(agents_base_status)" "$(agents_own_status "$1")"; }
 
-# Los packs de terceros se ofrecen una vez, al final: en el módulo agents si
-# va en esta ejecución (corre después de los agentes) y si no, aquí.
 agents_setup() {
   agents_base_install
   agents_own_install "$1"
-  case "${RUN_MODULES:-}" in *" agents "*) ;; *) agents_packs_skills ;; esac
+}
+
+# Lo llama install.sh tras todos los módulos: los packs de terceros, una vez,
+# si en esta ejecución iba algún agente o el módulo agents.
+agents_post_install() {
+  case "${RUN_MODULES:-}" in
+    *" claude "* | *" opencode "* | *" gentleshell "* | *" agents "*)
+      gum style --bold --foreground 212 --margin "1 0 0 0" "▸ skills de terceros"
+      log_file "----- skills de terceros"
+      agents_packs_skills
+      ;;
+  esac
 }
 
 agents_status() {
@@ -356,5 +368,4 @@ agents_install() {
     agents_own_install "$a"
   done
   [[ -n "$found" ]] || log_info "No hay agentes instalados: solo la base en ~/.agents"
-  agents_packs_skills
 }
