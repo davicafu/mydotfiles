@@ -15,15 +15,17 @@ for f in "$DOTFILES"/install/modules/*.sh; do
 done
 
 # Orden de instalación
-MODULES="font git tools zsh p10k tmux zellij rust nvim go ghostty karabiner wezterm claude opencode gentleai gentleshell agents zed orca herdr monitorcontrol"
+MODULES="font git tools zsh p10k tmux zellij rust nvim go ghostty karabiner wezterm claude opencode gentleai gentleshell agents zed orca herdr ollama monitorcontrol"
 
-# Pasos de la TUI (elección única). "a+b" es una opción que instala ambos.
-TERMINALS="ghostty wezterm"
-SHELLS="zsh"
-PROMPTS="p10k"
-MULTIPLEXERS="tmux zellij tmux+zellij"
-# Paso final (elección múltiple)
-PACKAGES="font git nvim go rust claude opencode gentleai gentleshell agents zed orca herdr karabiner monitorcontrol"
+# Pantallas de la TUI, por secciones ("Sección|módulos", una por línea). Todo
+# es de selección múltiple; las secciones sin módulos del SO no se muestran.
+SCREEN_SHELL='Terminal|ghostty wezterm
+Intérprete|zsh
+Prompt|p10k
+Multiplexor|tmux zellij'
+SCREEN_PACKAGES='Sistema|font git karabiner monitorcontrol
+Editores y lenguajes|nvim zed go rust
+IA|claude opencode gentleai gentleshell agents herdr orca ollama'
 
 usage() {
   cat <<EOF
@@ -90,25 +92,32 @@ supported_modules() {
 
 status_label() {
   case "$1" in
-    ok) echo "instalado" ;;
-    partial) echo "parcial" ;;
-    conflict) echo "conflicto" ;;
-    *) echo "pendiente" ;;
+    ok) echo "● instalado" ;;
+    partial) echo "◐ parcial" ;;
+    conflict) echo "✗ conflicto" ;;
+    *) echo "○ pendiente" ;;
   esac
 }
 
 status_color() {
   case "$1" in
-    ok) echo 2 ;;
-    partial) echo 3 ;;
-    conflict) echo 1 ;;
-    *) echo 8 ;;
+    ok) echo 32 ;;
+    partial) echo 33 ;;
+    conflict) echo 31 ;;
+    *) echo 90 ;;
   esac
+}
+
+# Icono y estado en color, con ancho fijo para que las descripciones queden
+# alineadas.
+status_cell() {
+  printf '\033[%sm%s\033[0m' "$(status_color "$1")" "$(pad "$(status_label "$1")" 12)"
 }
 
 # Rellena STATUS_<módulo> una sola vez (algunos checks son lentos).
 load_status() {
   local m
+  brew_prime
   for m in $(supported_modules); do
     eval "STATUS_$m=\"\$(${m}_status)\""
   done
@@ -117,11 +126,9 @@ load_status() {
 module_status() { eval "echo \"\$STATUS_$1\""; }
 
 print_status() {
-  local m s
+  local m
   for m in $(supported_modules); do
-    s="$(module_status "$m")"
-    printf '  %-14s %s %s\n' "$m" "$(pad "$("${m}_desc")" 55)" \
-      "$(gum style --foreground "$(status_color "$s")" "$(status_label "$s")")"
+    printf '  %s\n' "$(module_line "$m")"
   done
 }
 
@@ -137,9 +144,15 @@ header() {
 # recibe SIGPIPE y la tubería falla aunque haya coincidencia.
 is_supported() { supported_modules | grep -xF "$1" >/dev/null; }
 
+# Nombre, estado y descripción.
 module_line() {
-  local m="$1"
-  printf '%-14s %s  [%s]' "$m" "$("${m}_desc")" "$(status_label "$(module_status "$m")")"
+  printf '%-14s %s %s' "$1" "$(status_cell "$(module_status "$1")")" "$("${1}_desc")"
+}
+
+# Preseleccionado: por defecto y no instalado del todo (lo parcial sí, porque
+# le falta algo).
+module_preselected() {
+  "${1}_default" && [[ "$(module_status "$1")" != ok ]]
 }
 
 # Elige el SO destino. Por defecto, el detectado.
@@ -160,54 +173,33 @@ choose_os() {
   TARGET_OS="$choice"
 }
 
-# Elección única entre opciones (más "ninguno"). Imprime los módulos elegidos.
-choose_one() {
-  local header="$1" opt line lines="" selected=""
-  shift
-  for opt in "$@"; do
-    case "$opt" in
-      *+*)
-        is_supported "${opt%%+*}" && is_supported "${opt#*+}" || continue
-        line="$(printf '%-12s %s' "$opt" "${opt%%+*} y ${opt#*+}")"
-        ;;
-      *)
-        is_supported "$opt" || continue
-        line="$(module_line "$opt")"
-        [[ -z "$selected" ]] && "${opt}_default" && selected="$line"
-        ;;
-    esac
-    lines="$lines$line"$'\n'
-  done
-  line="$(printf '%-12s %s' ninguno "No instalar nada")"
-  lines="$lines$line"
-  [[ -z "$selected" ]] && selected="$line"
-
-  printf '%s\n' "$lines" |
-    gum choose --header "$header" --selected="$selected" |
-    awk '$1 != "ninguno" {print $1}' | tr '+' '\n'
-}
-
-# Elección múltiple de paquetes, preseleccionando los que son por defecto.
-# --selected separa por comas: las descripciones no pueden llevarlas.
-choose_packages() {
-  local m def
-  for m in $PACKAGES; do
-    is_supported "$m" || continue
-    def=0
-    "${m}_default" && def=1
-    printf '%s\t%s\t%s\n' "$m" "$(module_line "$m")" "$def"
-  done | choose_many "Paquetes"
+# Pantalla de selección múltiple por secciones (ver SCREEN_*). Imprime los
+# módulos elegidos.
+choose_screen() {
+  local title="$1" section mods m lines def
+  while IFS='|' read -r section mods; do
+    lines=""
+    for m in $mods; do
+      is_supported "$m" || continue
+      def=0
+      module_preselected "$m" && def=1
+      lines="$lines$m"$'\t'"$(module_line "$m")"$'\t'"$def"$'\n'
+    done
+    [[ -n "$lines" ]] && printf '#\t%s\t0\n%s' "$section" "$lines"
+  done <<<"$2" | choose_many "$title"
 }
 
 # Herramientas CLI una a una, con las de siempre preseleccionadas. Deja la
 # elección en TOOLS_SELECTED para el módulo tools.
 choose_tools() {
   local id formula def desc state
-  tools_prime_cache
   while IFS='|' read -r id formula def desc; do
-    state="pendiente"
-    tools_is_installed "$id" && state="instalado"
-    printf '%s\t%s\t%s\n' "$id" "$(printf '%-10s %s  [%s]' "$id" "$desc" "$state")" "$def"
+    state=pending
+    if tools_is_installed "$id"; then
+      state=ok
+      def=0
+    fi
+    printf '%s\t%s\t%s\n' "$id" "$(printf '%-12s %s %s' "$id" "$(status_cell "$state")" "$desc")" "$def"
   done < <(tools_catalog) | choose_many "Herramientas CLI"
 }
 
@@ -254,13 +246,8 @@ run_tui() {
   choose_os
   log_info "Comprobando qué está instalado..."
   load_status
-  picked="$(
-    choose_one "Terminal" $TERMINALS
-    choose_one "Intérprete" $SHELLS
-    choose_one "Prompt" $PROMPTS
-    choose_one "Multiplexor" $MULTIPLEXERS
-    choose_packages
-  )" || exit 0
+  picked="$(choose_screen "Terminal y shell" "$SCREEN_SHELL")" || exit 0
+  picked="$picked $(choose_screen "Paquetes" "$SCREEN_PACKAGES")" || exit 0
   TOOLS_SELECTED="$(choose_tools | tr '\n' ' ')" || exit 0
   TOOLS_SET=1
   [[ -n "${TOOLS_SELECTED// /}" ]] && picked="$picked tools"
@@ -291,10 +278,14 @@ run_tui() {
 install_modules() {
   local m rc failed="" done_list=""
   log_init "$ORIGINAL_ARGS"
+  # Para que los módulos sepan qué más se instala (agents_setup)
+  RUN_MODULES=" $* "
   log_file "MODULES $* ${NVIM_VARIANT:+(nvim: $NVIM_VARIANT)} ${OPENCODE_VARIANT:+(opencode: $OPENCODE_VARIANT)}"
   for m in "$@"; do
     gum style --bold --foreground 212 --margin "1 0 0 0" "▸ $m"
     log_file "----- $m"
+    # Cada módulo vuelve a leer lo que hay instalado con brew
+    brew_cache_reset
     # Subshell con -e: un fallo para el módulo pero no el resto
     (
       set -e

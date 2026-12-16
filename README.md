@@ -10,23 +10,20 @@ cd ~/mydotfiles
 ./install.sh
 ```
 
-`install.sh` instala Homebrew y [gum](https://github.com/charmbracelet/gum) si faltan y abre una TUI que va por pasos. En cada opción se muestra si ya está instalada:
+`install.sh` instala Homebrew y [gum](https://github.com/charmbracelet/gum) si faltan y abre una TUI que va por pasos. Cada opción muestra su estado delante de la descripción (`● instalado`, `◐ parcial`, `○ pendiente`, `✗ conflicto`), y lo que ya está instalado no sale marcado aunque sea de las de por defecto (lo parcial sí, porque le falta algo):
 
 1. **Sistema operativo:** mac, linux o wsl (por defecto, el detectado)
-2. **Terminal:** ghostty (por defecto en mac), wezterm (por defecto en linux/wsl; también disponible en mac) o ninguno
-3. **Intérprete:** zsh
-4. **Prompt:** powerlevel10k
-5. **Multiplexor:** tmux (por defecto), zellij, ambos o ninguno
-6. **Paquetes** (selección múltiple): font, git, nvim, claude, gentleai, agents, herdr y karabiner vienen marcados; go, rust, opencode, gentleshell, zed, orca y monitorcontrol no. orca y karabiner solo aparecen en mac
-7. **Herramientas CLI** (selección múltiple, con una descripción de cada una): las de siempre vienen marcadas y las opcionales no (ver tabla abajo)
-8. **Neovim** (si está marcado): `repo` (por defecto) o `limpia`
-9. **opencode** (si está marcado): `repo` (por defecto) o `limpia`
+2. **Terminal y shell**, por secciones: terminal (ghostty, por defecto en mac; wezterm, por defecto en linux/wsl), intérprete (zsh), prompt (powerlevel10k) y multiplexor (tmux por defecto, zellij)
+3. **Paquetes**, por secciones: sistema (font, git, karabiner, monitorcontrol), editores y lenguajes (nvim, zed, go, rust) e IA (claude, opencode, gentleai, gentleshell, agents, herdr, orca, ollama). Vienen marcados font, git, karabiner, nvim, claude, gentleai, agents y herdr; karabiner, monitorcontrol y orca solo aparecen en mac
+4. **Herramientas CLI**, con una descripción de cada una: las de siempre vienen marcadas y las opcionales no (ver tabla abajo). Se instalan de una en una, con `[n/total]` y un spinner; la salida de brew va al log y, si alguna falla, se ven sus últimas líneas
+5. **Neovim** (si está marcado): `repo` (por defecto) o `limpia`
+6. **opencode** (si está marcado): `repo` (por defecto) o `limpia`
 
-En las listas de selección múltiple se marca con **espacio** o **x**, `a` marca o desmarca todo, enter confirma y esc sale.
+En las listas se marca con **espacio** o **x**, `a` marca o desmarca todo, enter confirma y esc sale. Todas las secciones admiten varias opciones (p. ej. tmux y zellij).
 
 Se puede ejecutar tantas veces como quieras porque solo aplica lo que falta:
 
-- Los paquetes se instalan con `brew bundle --no-upgrade` (`install/brew/*.Brewfile`), así que no se actualiza lo que ya tienes.
+- Los paquetes se instalan con `brew bundle --no-upgrade` (`install/brew/*.Brewfile`), así que no se actualiza lo que ya tienes. Para saber qué falta se compara cada Brewfile con `brew list`, una sola vez, en vez de un `brew bundle check` por módulo: el chequeo inicial tarda alrededor de un segundo.
 - Las configs se enlazan con symlinks. Si ya existe algo en esa ruta, se mueve a `<ruta>.backup-<fecha>` tras confirmar; nunca se borra nada.
 - `~/.zshrc` y `~/.gitconfig` no se sobrescriben: solo se añade lo que falta.
 - Cada ejecución deja un log en `~/.cache/mydotfiles/install-<fecha>.log` (se guardan los 20 últimos) con los comandos ejecutados, sus errores y el resultado de cada módulo.
@@ -67,6 +64,7 @@ Se puede ejecutar tantas veces como quieras porque solo aplica lo que falta:
 | `zed` | mac, linux | no | editor Zed (mac: cask; linux: script oficial en `~/.local`) |
 | `orca` | mac | no | Orca, orquestador de agentes de IA con app de escritorio y móvil (cask `stablyai/orca/orca`). Opcional: herdr hace lo mismo gastando mucha menos memoria |
 | `herdr` | todas | sí | [herdr](https://herdr.dev), orquestador de agentes de IA en TUI (fórmula `herdr`). Sustituye a Orca: gasta ~100 MB frente a ~1,4 GB, pero no tiene app móvil. Enlaza `herdr/config.toml`, `herdr/scripts` y `herdr/themes` en `~/.config/herdr` (uso de Claude en la barra de pestañas, panel de estado, PRs por space, worktrees, temas, navegación con Option; los scripts necesitan jq, fzf y gh), el plugin local `claude-usage` (popup con el `/usage` en `prefix+u`) y la integración oficial de herdr con Claude Code |
+| `ollama` | todas | no | [Ollama](https://ollama.com), modelos de IA en local (fórmula `ollama`; si ya está la app de ollama.com, no hace nada). El servidor se arranca con `brew services start ollama` |
 | `karabiner` | mac | sí | Karabiner-Elements (cask `karabiner-elements`), enlaza la carpeta `karabiner/` como `~/.config/karabiner`: en el teclado Redragon (receptor 2.4G y Bluetooth) intercambia Option y Cmd izquierdos para que Cmd quede junto al espacio; en el del portátil, º ↔ <. Al instalarlo por primera vez hay que abrir la app y conceder los permisos |
 | `monitorcontrol` | mac | no | MonitorControl, brillo y volumen de monitores externos (cask `monitorcontrol`) |
 
@@ -194,20 +192,17 @@ Packs de skills de terceros, que no están en el repo (`AGENTS_PACKS` en `instal
 | Pack | Cuándo | Para qué |
 |---|---|---|
 | [Matt Pocock](https://github.com/mattpocock/skills) | siempre | las que usa `AGENTS.md`: `tdd`, `diagnosing-bugs`, `codebase-design`, `pr`, `handoff`… |
-| [find-skills](https://github.com/vercel-labs/skills/tree/main/skills/find-skills) | siempre | busca en skills.sh una skill para la tarea y propone el comando para instalarla; sin plugin, también para Claude Code por skills.sh |
-| [Ponytail](https://github.com/DietrichGebert/ponytail) | siempre | "senior vago": el cambio más pequeño que resuelve la tarea, sin abstracciones ni dependencias de más (`ponytail`, `ponytail-review`…). En Claude Code el plugin la deja siempre activa con hooks, que necesitan Node (licencia MIT) |
+| [find-skills](https://github.com/vercel-labs/skills/tree/main/skills/find-skills) | siempre | busca en skills.sh una skill para la tarea y propone el comando para instalarla |
+| [Ponytail](https://github.com/DietrichGebert/ponytail) | siempre | "senior vago": el cambio más pequeño que resuelve la tarea, sin abstracciones ni dependencias de más (`ponytail`, `ponytail-review`…) (licencia MIT) |
 | [Impeccable](https://github.com/pbakaus/impeccable) | siempre | criterio de diseño de interfaces: `/impeccable` con comandos como `polish`, `audit` o `critique`, y detecta el diseño genérico de IA (licencia Apache-2.0) |
 | [Diseño frontend (Anthropic)](https://github.com/anthropics/skills/tree/main/skills/frontend-design) | siempre | `frontend-design`: fija una dirección visual antes de escribir la interfaz, para que no salga genérica |
-| [React y web (Vercel)](https://github.com/vercel-labs/agent-skills) | si hay Node | `vercel-react-best-practices` (rendimiento en React/Next.js), `web-design-guidelines` (accesibilidad, UX), `vercel-composition-patterns`; sin plugin, también para Claude Code por skills.sh |
+| [React y web (Vercel)](https://github.com/vercel-labs/agent-skills) | si hay Node | `vercel-react-best-practices` (rendimiento en React/Next.js), `web-design-guidelines` (accesibilidad, UX), `vercel-composition-patterns` |
 | [Go (samber)](https://github.com/samber/cc-skills-golang) | si Go está instalado | estilo, errores, testing, concurrencia, rendimiento, seguridad, librerías habituales… (licencia MIT) |
-| [Tauri v2](https://github.com/nodnarbnitram/claude-code-extensions) | si hay Rust (`cargo`) | `tauri-v2`: apps de escritorio y móvil con Tauri v2 (IPC, capabilities, build); en Claude Code, plugin `cce-tauri` (licencia MIT) |
+| [Tauri v2](https://github.com/nodnarbnitram/claude-code-extensions) | si hay Rust (`cargo`) | `tauri-v2`: apps de escritorio y móvil con Tauri v2 (IPC, capabilities, build) (licencia MIT) |
 
-El instalador no los instala solo:
+Todos se instalan igual para todos los agentes de la máquina, con el CLI de [skills.sh](https://skills.sh) (necesita Node): `npx skills@latest add <repo> --skill <skills> -g -a <agentes> -y`. La copia queda en `~/.agents/skills`, que leen opencode, pi y Gentle Shell, y skills.sh la enlaza en `~/.claude/skills` para Claude Code. El instalador los ofrece en una lista, con los que faltan marcados, una sola vez por ejecución: al final del módulo `agents`, o al instalar `claude`, `opencode` o `gentleshell` si `agents` no va en esa ejecución. Con `--yes`, `--dry-run` o sin Node solo muestra los comandos. Cuando ya están todos instalados, en vez de la lista ejecuta `npx skills@latest update -g -y`, que actualiza todas las skills globales de skills.sh (también las que hayas añadido tú) para todos los agentes a la vez; se puede lanzar a mano igual.
 
-- **Claude Code:** si el pack tiene plugin, muestra su comando (se actualiza solo), p. ej. `claude plugin install mattpocock-skills@claude-plugins-official` o, para Go, `claude plugin marketplace add samber/cc && claude plugin install cc-skills-golang@samber`. Si no tiene (Vercel), entra en el `npx skills` de abajo con `-a claude-code`.
-- **opencode, pi y Gentle Shell** (no tienen plugins): ofrece `npx skills@latest add <repo> --skill <skills> -g -a <agentes> -y`, que deja las skills en `~/.agents/skills` (necesita Node, desmarcado por defecto y nunca con `-y`). Se actualizan con `npx skills update`.
-
-No instales las dos cosas para el mismo agente, porque saldría cada skill dos veces.
+skills.sh borra una carpeta con el mismo nombre que ya haya en `~/.claude/skills`; antes de llamarlo, el instalador la mueve a `~/.cache/mydotfiles/skills-backup-<fecha>/`. Si tenías estos packs como plugins de Claude Code, desinstálalos (`claude plugin uninstall <plugin>`): si no, cada skill saldría dos veces.
 
 ### Herramientas opcionales
 

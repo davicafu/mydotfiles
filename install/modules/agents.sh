@@ -21,27 +21,28 @@
 # instaló este repo. Un AGENTS.md que ya existe no se toca. El AGENTS.md de
 # cada proyecto manda sobre estas instrucciones.
 #
-# Packs de skills de terceros (AGENTS_PACKS) no van en el repo. Si el pack
-# tiene plugin de Claude Code, en Claude se instala así (se actualiza solo) y
-# solo se muestra el comando. El resto se instala con el CLI de skills.sh en
-# ~/.agents/skills, que leen opencode, pi y Gentle Shell (y Claude Code, con
-# un enlace en ~/.claude/skills, si el pack no tiene plugin), solo si se
-# acepta. Un pack con requisito (p. ej. go) solo se ofrece si está instalado.
+# Packs de skills de terceros (AGENTS_PACKS) no van en el repo: se instalan
+# con el CLI de skills.sh (npx skills, necesita Node) para todos los agentes de
+# la máquina a la vez, igual en todos: la copia queda en ~/.agents/skills
+# (opencode, pi y Gentle Shell) y skills.sh la enlaza en ~/.claude/skills
+# para Claude Code. Se ofrecen en una lista, con las que faltan marcadas, una
+# vez por ejecución y cuando ya están instalados los agentes; se actualizan
+# con npx skills update. Un pack con requisito (p. ej. go) solo se ofrece si
+# está instalado.
 
 AGENTS_MD="$DOTFILES/agents/AGENTS.md"
 CLAUDE_MD="$HOME/.claude/CLAUDE.md"
 CLAUDE_IMPORT="@$AGENTS_MD"
-# id|nombre|plugin de Claude Code (vacío: también skills.sh)|marketplace
-# (vacío si es el oficial)|repo para skills.sh|skills del repo (vacío: todas)|
-# skill que indica que ya está|comando requerido (opcional)
-AGENTS_PACKS='mattpocock|Matt Pocock|mattpocock-skills@claude-plugins-official||mattpocock/skills||codebase-design|
-findskills|find-skills (skills.sh)|||vercel-labs/skills|find-skills|find-skills|
-ponytail|Ponytail|ponytail@ponytail|DietrichGebert/ponytail|DietrichGebert/ponytail||ponytail|
-impeccable|Impeccable|impeccable@impeccable|pbakaus/impeccable|pbakaus/impeccable|impeccable|impeccable|
-frontend|diseño frontend (Anthropic)|frontend-design@claude-plugins-official||anthropics/skills|frontend-design|frontend-design|
-web|React y web (Vercel)|||vercel-labs/agent-skills|vercel-react-best-practices web-design-guidelines vercel-composition-patterns|vercel-react-best-practices|node
-golang|Go (samber)|cc-skills-golang@samber|samber/cc|samber/cc-skills-golang||golang-testing|go
-tauri|Tauri v2|cce-tauri@cce-marketplace|nodnarbnitram/claude-code-extensions|nodnarbnitram/claude-code-extensions|tauri-v2|tauri-v2|cargo'
+# id|nombre|repo para skills.sh|skills del repo (vacío: todas)|skill que
+# indica que ya está|comando requerido (opcional)
+AGENTS_PACKS='mattpocock|Matt Pocock|mattpocock/skills||codebase-design|
+findskills|find-skills (skills.sh)|vercel-labs/skills|find-skills|find-skills|
+ponytail|Ponytail|DietrichGebert/ponytail||ponytail|
+impeccable|Impeccable|pbakaus/impeccable|impeccable|impeccable|
+frontend|diseño frontend (Anthropic)|anthropics/skills|frontend-design|frontend-design|
+web|React y web (Vercel)|vercel-labs/agent-skills|vercel-react-best-practices web-design-guidelines vercel-composition-patterns|vercel-react-best-practices|node
+golang|Go (samber)|samber/cc-skills-golang||golang-testing|go
+tauri|Tauri v2|nodnarbnitram/claude-code-extensions|tauri-v2|tauri-v2|cargo'
 AGENTS_ALL="claude opencode pi gentleshell"
 
 agents_desc() { echo "AI Agents skills e instrucciones para todos los agentes"; }
@@ -144,8 +145,6 @@ agents_claude_install() {
   done
   run mkdir -p "$(dirname "$CLAUDE_MD")"
   ensure_line "$CLAUDE_MD" "$CLAUDE_IMPORT"
-  agents_packs_claude
-  agents_packs_skills
 }
 
 # ── opencode ─────────────────────────────────────────────────────────────────
@@ -170,7 +169,6 @@ agents_opencode_install() {
   local md
   md="$(agents_opencode_md)"
   if [[ -n "$md" ]]; then agents_link_md "$md"; fi
-  agents_packs_skills
 }
 
 # ── pi y Gentle Shell ────────────────────────────────────────────────────────
@@ -185,67 +183,23 @@ agents_pi_md() {
 # ── Packs de terceros ────────────────────────────────────────────────────────
 
 agents_packs() {
-  local id name plugin market repo skills marker req
-  while IFS='|' read -r id name plugin market repo skills marker req; do
+  local id name repo skills marker req
+  while IFS='|' read -r id name repo skills marker req; do
     if [[ -n "$req" ]] && ! has "$req" && [[ ! -x "$HOME/.cargo/bin/$req" ]] &&
       ! brew_satisfied "$req"; then
       continue
     fi
-    echo "$id|$name|$plugin|$market|$repo|$skills|$marker"
+    echo "$id|$name|$repo|$skills|$marker"
   done <<<"$AGENTS_PACKS"
 }
 
-# Claude Code: plugins, solo se muestra el comando
-agents_packs_claude() {
-  local id name plugin market repo skills marker cmd
-  local plugins="$HOME/.claude/plugins/installed_plugins.json"
-  while IFS='|' read -r id name plugin market repo skills marker; do
-    [[ -n "$plugin" ]] || continue
-    if [[ -f "$plugins" ]] && grep -F "\"$plugin\"" "$plugins" >/dev/null; then
-      log_skip "Skills de $name ya instaladas en Claude Code"
-      continue
-    fi
-    cmd="claude plugin install $plugin"
-    [[ -n "$market" ]] && cmd="claude plugin marketplace add $market && $cmd"
-    log_info "Skills de $name en Claude Code: $cmd"
-  done < <(agents_packs)
-}
-
-# skills.sh en ~/.agents/skills para los agentes de la máquina que no las
-# reciben por plugin. Se pregunta una vez por ejecución aunque haya varios
-# agentes.
-agents_packs_skills() {
-  local id name plugin market repo skills marker targets s args cmd
-  [[ -z "${AGENTS_PACKS_DONE:-}" ]] || return 0
-  AGENTS_PACKS_DONE=1
-  while IFS='|' read -r id name plugin market repo skills marker; do
-    targets="$(agents_packs_targets "$plugin")"
-    [[ -n "$targets" ]] || continue
-    args="--skill '*'"
-    if [[ -n "$skills" ]]; then
-      args=""
-      for s in $skills; do args="$args --skill $s"; done
-    fi
-    cmd="npx skills@latest add $repo ${args# } -g -a $targets -y"
-    if agents_packs_installed "$marker" "$targets"; then
-      log_skip "Skills de $name ya instaladas"
-    elif [[ "$ASSUME_YES" == 1 || "$DRY_RUN" == 1 ]] || ! has npx; then
-      log_info "Skills de $name para $targets (opcional, necesita Node): $cmd"
-    elif gum confirm --default=false "¿Instalar las skills de $name para $targets? (se actualizan con npx skills update)" </dev/tty; then
-      run bash -c "$cmd" </dev/null
-    else
-      log_info "Para instalarlas más adelante: $cmd"
-    fi
-  done < <(agents_packs)
-}
-
-# Agentes para skills.sh. opencode, pi y Gentle Shell leen ~/.agents/skills;
-# Claude Code solo si el pack no tiene plugin.
+# Agentes de la máquina, con el nombre que usa skills.sh. pi escribe en
+# ~/.agents/skills, que leen pi y Gentle Shell.
 agents_packs_targets() {
   local t=""
-  agents_present opencode && t="opencode"
+  agents_present claude && t="claude-code"
+  agents_present opencode && t="${t:+$t }opencode"
   if agents_present pi || agents_present gentleshell; then t="${t:+$t }pi"; fi
-  if [[ -z "$1" ]] && agents_present claude; then t="${t:+$t }claude-code"; fi
   echo "$t"
 }
 
@@ -254,6 +208,102 @@ agents_packs_installed() {
   case " $2 " in
     *" claude-code "*) [[ -f "$HOME/.claude/skills/$1/SKILL.md" ]] ;;
   esac
+}
+
+agents_packs_cmd() {
+  local repo="$1" skills="$2" targets="$3" s args="--skill '*'"
+  if [[ -n "$skills" ]]; then
+    args=""
+    for s in $skills; do args="$args --skill $s"; done
+  fi
+  echo "npx skills@latest add $repo ${args# } -g -a $targets -y"
+}
+
+# skills.sh borra una carpeta real con el mismo nombre en ~/.claude/skills
+# para poner su enlace: se aparta antes fuera de la carpeta de skills (un
+# *.backup-<fecha> al lado se cargaría como skill duplicada).
+agents_packs_backup_claude() {
+  local s dir="$HOME/.cache/mydotfiles/skills-backup-$TIMESTAMP"
+  for s in "$@"; do
+    [[ -d "$HOME/.claude/skills/$s" && ! -L "$HOME/.claude/skills/$s" ]] || continue
+    run mkdir -p "$dir"
+    run mv "$HOME/.claude/skills/$s" "$dir/"
+    log_warn "Backup: ~/.claude/skills/$s → $dir/"
+  done
+}
+
+# Actualiza las skills globales de skills.sh (los packs y cualquier otra
+# instalada con npx skills -g). Hay una sola copia en ~/.agents/skills y
+# Claude Code la ve por enlace: una llamada actualiza todos los agentes.
+agents_packs_update() {
+  local cmd="npx skills@latest update -g -y"
+  if ! has npx; then
+    log_info "Para actualizar las skills de terceros (necesita Node): $cmd"
+    return 0
+  fi
+  log_info "Actualizando skills de terceros"
+  if run bash -c "$cmd" </dev/null; then
+    log_ok "Skills de terceros actualizadas"
+  else
+    log_warn "No se pudieron actualizar las skills de terceros: $cmd"
+  fi
+}
+
+# Ofrece los packs que faltan para todos los agentes de la máquina; si ya
+# están todos, los actualiza.
+agents_packs_skills() {
+  local id name repo skills marker targets cmd lines="" pending="" picked total i=0
+  targets="$(agents_packs_targets)"
+  if [[ -z "$targets" ]]; then
+    log_info "No hay agentes: no se ofrecen skills de terceros"
+    return 0
+  fi
+  while IFS='|' read -r id name repo skills marker; do
+    if agents_packs_installed "$marker" "$targets"; then
+      lines="$lines$id"$'\t'"$(printf '%-12s %s %s' "$id" "$(status_cell ok)" "$name")"$'\t'0$'\n'
+    else
+      pending="$pending $id"
+      lines="$lines$id"$'\t'"$(printf '%-12s %s %s' "$id" "$(status_cell pending)" "$name")"$'\t'1$'\n'
+    fi
+  done < <(agents_packs)
+  if [[ -z "$pending" ]]; then
+    log_skip "Skills de terceros ya instaladas para: $targets"
+    agents_packs_update
+    return 0
+  fi
+
+  # Sin terminal, con --yes o --dry-run, o sin Node: solo los comandos
+  if [[ "$ASSUME_YES" == 1 || "$DRY_RUN" == 1 || ! -t 0 ]] || ! has npx; then
+    has npx || log_info "Las skills de terceros se instalan con npx (necesita Node)"
+    while IFS='|' read -r id name repo skills marker; do
+      case " $pending " in *" $id "*) ;; *) continue ;; esac
+      log_info "Skills de $name: $(agents_packs_cmd "$repo" "$skills" "$targets")"
+    done < <(agents_packs)
+    return 0
+  fi
+
+  picked="$(printf '%s' "$lines" | choose_many "Skills de terceros para: $targets")" || {
+    log_info "Skills de terceros omitidas"
+    return 0
+  }
+  picked="$(echo $picked)"
+  if [[ -z "$picked" ]]; then
+    log_info "Ninguna skill de terceros elegida"
+    return 0
+  fi
+  total="$(echo $picked | wc -w | tr -d ' ')"
+  while IFS='|' read -r id name repo skills marker; do
+    case " $picked " in *" $id "*) ;; *) continue ;; esac
+    i=$((i + 1))
+    log_info "[$i/$total] Skills de $name"
+    case " $targets " in *" claude-code "*) agents_packs_backup_claude $skills $marker ;; esac
+    cmd="$(agents_packs_cmd "$repo" "$skills" "$targets")"
+    if run bash -c "$cmd" </dev/null; then
+      log_ok "[$i/$total] Skills de $name (se actualizan con npx skills update)"
+    else
+      log_err "[$i/$total] No se pudieron instalar las skills de $name: $cmd"
+    fi
+  done < <(agents_packs)
 }
 
 # ── Por agente ───────────────────────────────────────────────────────────────
@@ -271,19 +321,19 @@ agents_own_install() {
   case "$1" in
     claude) agents_claude_install ;;
     opencode) agents_opencode_install ;;
-    pi | gentleshell)
-      agents_link_md "$(agents_pi_md "$1")"
-      agents_packs_skills
-      ;;
+    pi | gentleshell) agents_link_md "$(agents_pi_md "$1")" ;;
   esac
 }
 
 # Base común + lo propio de un agente. Lo usan los módulos de cada agente.
 agents_setup_status() { combine_status "$(agents_base_status)" "$(agents_own_status "$1")"; }
 
+# Los packs de terceros se ofrecen una vez, al final: en el módulo agents si
+# va en esta ejecución (corre después de los agentes) y si no, aquí.
 agents_setup() {
   agents_base_install
   agents_own_install "$1"
+  case "${RUN_MODULES:-}" in *" agents "*) ;; *) agents_packs_skills ;; esac
 }
 
 agents_status() {
@@ -306,4 +356,5 @@ agents_install() {
     agents_own_install "$a"
   done
   [[ -n "$found" ]] || log_info "No hay agentes instalados: solo la base en ~/.agents"
+  agents_packs_skills
 }

@@ -214,10 +214,35 @@ fetch_zip() {
 
 brewfile() { echo "$DOTFILES/install/brew/$1.Brewfile"; }
 
+# Fórmulas y casks instalados (nombre corto), en BREW_INSTALLED. `brew bundle
+# check` tarda ~0,4 s por Brewfile y el chequeo inicial lo lanzaba una vez por
+# módulo; `brew list` tarda centésimas. Se rellena en el shell actual (no
+# dentro de $(...)) para que las subshells lo hereden; tras instalar con brew
+# hay que vaciarlo (brew_cache_reset).
+BREW_INSTALLED=""
+brew_prime() {
+  has brew || return 0
+  BREW_INSTALLED=" $({ brew list --formula -1 && brew list --cask -1; } 2>/dev/null | tr '\n' ' ') "
+}
+brew_cache_reset() { BREW_INSTALLED=""; }
+
+# true si la fórmula o cask (admite tap/nombre) está instalada.
+brew_has() {
+  [[ -n "$BREW_INSTALLED" ]] || brew_prime
+  [[ "$BREW_INSTALLED" == *" ${1##*/} "* ]]
+}
+
 # true si todas las dependencias del Brewfile del módulo están instaladas
-# (las desactualizadas cuentan como instaladas).
+# (las desactualizadas cuentan como instaladas). Solo mira las líneas brew y
+# cask: los tap no cuentan.
 brew_satisfied() {
-  has brew && brew bundle check --no-upgrade --file="$(brewfile "$1")" >/dev/null 2>&1
+  local kind name rest
+  has brew || return 1
+  while read -r kind name rest; do
+    case "$kind" in brew | cask) ;; *) continue ;; esac
+    name="${name#\"}"
+    brew_has "${name%%\"*}" || return 1
+  done <"$(brewfile "$1")"
 }
 
 # Instala lo que falte del Brewfile del módulo sin actualizar lo ya instalado.
@@ -235,6 +260,7 @@ brew_bundle() {
     return 0
   fi
   brew bundle install --no-upgrade --file="$file"
+  brew_cache_reset
   log_ok "Paquetes de $1 instalados"
 }
 
@@ -294,18 +320,21 @@ status_of() { "$@" >/dev/null 2>&1 && echo ok || echo pending; }
 # Lista de selección múltiple que marca con espacio o x (gum choose solo usa x
 # o tab y no deja cambiar las teclas). Lee de stdin líneas
 # "valor<TAB>texto<TAB>1|0" (1 = preseleccionado) e imprime los valores
-# elegidos, uno por línea. Dibuja en /dev/tty para poder usarse dentro de $(...).
+# elegidos, uno por línea. Una línea con valor "#" es la cabecera de una
+# sección: se dibuja con su texto y el cursor la salta. Dibuja en /dev/tty
+# para poder usarse dentro de $(...).
 # Teclas: espacio/x marcar · ↑↓/k j mover · a todos · enter confirmar · esc salir
 choose_many() {
-  local header="$1" values=() labels=() marks=() n=0 cur=0 i key rest saved line
+  local header="$1" values=() labels=() marks=() n=0 cur=-1 i key rest saved line
   while IFS=$'\t' read -r line rest; do
     [[ -z "$line" ]] && continue
     values[n]="$line"
     labels[n]="${rest%$'\t'*}"
     marks[n]="${rest##*$'\t'}"
+    [[ $cur == -1 && "$line" != "#" ]] && cur=$n
     n=$((n + 1))
   done
-  [[ $n == 0 ]] && return 0
+  [[ $cur == -1 ]] && return 0
 
   saved="$(stty -g </dev/tty)"
   _choose_many_restore() {
@@ -316,14 +345,25 @@ choose_many() {
   stty -echo -icanon </dev/tty
   printf '\033[?25l' >/dev/tty
 
+  # Mueve el cursor un paso (-1 o 1) saltando cabeceras; no sale de la lista
+  _choose_many_move() {
+    local j=$((cur + $1))
+    while ((j >= 0 && j < n)) && [[ "${values[j]}" == "#" ]]; do j=$((j + $1)); done
+    ((j >= 0 && j < n)) && cur=$j
+  }
+
   _choose_many_draw() {
     local j cursor box
-    printf '\033[2K\033[90m%s\033[0m\n' "$header"
+    printf '\033[2K\033[1;38;5;212m%s\033[0m\n' "$header"
     for ((j = 0; j < n; j++)); do
+      if [[ "${values[j]}" == "#" ]]; then
+        printf '\033[2K  \033[1m%s\033[0m\n' "${labels[j]}"
+        continue
+      fi
       cursor="  "
       [[ $j == "$cur" ]] && cursor=$'\033[38;5;212m>\033[0m '
-      if [[ "${marks[j]}" == 1 ]]; then box=$'\033[32m✓\033[0m'; else box=$'\033[90m•\033[0m'; fi
-      printf '\033[2K%s%s %s\n' "$cursor" "$box" "${labels[j]}"
+      if [[ "${marks[j]}" == 1 ]]; then box=$'\033[32m[✓]\033[0m'; else box=$'\033[90m[ ]\033[0m'; fi
+      printf '\033[2K  %s%s %s\n' "$cursor" "$box" "${labels[j]}"
     done
     printf '\033[2K\033[90m%s\033[0m\n' "espacio/x marcar · ↑↓ mover · a todos · enter confirmar · esc salir"
   }
@@ -336,8 +376,8 @@ choose_many() {
         rest=""
         IFS= read -rsn2 -t 1 rest </dev/tty
         case "$rest" in
-          "[A" | "OA") ((cur > 0)) && cur=$((cur - 1)) ;;
-          "[B" | "OB") ((cur < n - 1)) && cur=$((cur + 1)) ;;
+          "[A" | "OA") _choose_many_move -1 ;;
+          "[B" | "OB") _choose_many_move 1 ;;
           "")
             _choose_many_restore
             trap - INT TERM
@@ -345,15 +385,17 @@ choose_many() {
             ;;
         esac
         ;;
-      k) ((cur > 0)) && cur=$((cur - 1)) ;;
-      j) ((cur < n - 1)) && cur=$((cur + 1)) ;;
+      k) _choose_many_move -1 ;;
+      j) _choose_many_move 1 ;;
       " " | x | X)
         if [[ "${marks[cur]}" == 1 ]]; then marks[cur]=0; else marks[cur]=1; fi
         ;;
       a | $'\001')
         # Si todo está marcado desmarca todo; si no, marca todo
         rest=0
-        for ((i = 0; i < n; i++)); do [[ "${marks[i]}" == 1 ]] || rest=1; done
+        for ((i = 0; i < n; i++)); do
+          [[ "${values[i]}" == "#" || "${marks[i]}" == 1 ]] || rest=1
+        done
         for ((i = 0; i < n; i++)); do marks[i]=$rest; done
         ;;
       "") break ;;
@@ -365,7 +407,7 @@ choose_many() {
   _choose_many_restore
   trap - INT TERM
   for ((i = 0; i < n; i++)); do
-    [[ "${marks[i]}" == 1 ]] && echo "${values[i]}"
+    [[ "${values[i]}" != "#" && "${marks[i]}" == 1 ]] && echo "${values[i]}"
   done
   return 0
 }

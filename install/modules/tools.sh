@@ -50,26 +50,10 @@ tools_selected() {
   fi
 }
 
-# Fórmulas instaladas (nombre corto). brew list es lento: se guarda en
-# TOOLS_INSTALLED en el shell actual para que las subshells lo hereden.
-tools_prime_cache() {
-  TOOLS_INSTALLED=" $(brew list --formula -1 2>/dev/null | tr '\n' ' ') "
-}
-
-tools_brew_list() {
-  [[ -n "${TOOLS_INSTALLED:-}" ]] || tools_prime_cache
-  echo "$TOOLS_INSTALLED"
-}
-
-tools_is_installed() {
-  local formula
-  formula="$(tools_field "$1" 2)"
-  [[ "$(tools_brew_list)" == *" ${formula##*/} "* ]]
-}
+tools_is_installed() { brew_has "$(tools_field "$1" 2)"; }
 
 tools_status() {
   local id statuses=""
-  tools_prime_cache
   for id in $(tools_selected); do
     statuses="$statuses $(status_of tools_is_installed "$id")"
   done
@@ -77,19 +61,31 @@ tools_status() {
   combine_status $statuses
 }
 
-# Brewfile con las herramientas pedidas (con su tap si es de terceros).
-tools_brewfile() {
-  local id formula
-  for id in "$@"; do
-    formula="$(tools_field "$id" 2)"
-    [[ "$formula" == */*/* ]] && echo "tap \"${formula%/*}\""
-    echo "brew \"$formula\""
-  done
+# Instala una fórmula con un spinner y la salida de brew en el log (brew
+# install añade el tap solo si la fórmula es tap/nombre). Si falla, enseña
+# las últimas líneas.
+tools_brew_install() {
+  local title="$1" formula="$2" out="${LOG_FILE:-/dev/null}" rc
+  log_file "RUN   brew install $formula"
+  if [[ -t 1 ]]; then
+    gum spin --spinner dot --title "$title" -- \
+      bash -c 'brew install "$1" >>"$2" 2>&1' _ "$formula" "$out"
+  else
+    log_info "$title"
+    brew install "$formula" >>"$out" 2>&1
+  fi
+  rc=$?
+  if [[ $rc != 0 ]]; then
+    # Solo la salida de brew, sin las líneas propias del log (hh:mm:ss ...)
+    [[ "$out" != /dev/null ]] && grep -v '^[0-9][0-9]:[0-9][0-9]:[0-9][0-9] ' "$out" |
+      tail -n 5 | sed 's/^/    /' >&2
+    log_file "FAIL  ($rc) brew install $formula"
+  fi
+  return $rc
 }
 
 tools_install() {
-  local selected="" id missing="" file failed=""
-  tools_prime_cache
+  local selected="" id missing="" failed="" total i=0
   for id in $(tools_selected); do
     if [[ -z "$(tools_field "$id" 1)" ]]; then
       log_warn "Herramienta desconocida o no disponible en $(os_kind): $id"
@@ -106,25 +102,22 @@ tools_install() {
     if [[ -z "$missing" ]]; then
       log_skip "Ya instaladas:$(printf ' %s' $selected)"
     else
-      file="$(mktemp)"
-      tools_brewfile $missing >"$file"
-      log_info "Instalando:$missing"
-      if [[ "$DRY_RUN" == 1 ]]; then
-        sed 's/^/  [dry-run] /' "$file"
-      else
-        # Si falla alguna se sigue: abajo se avisa de cuáles faltan
-        run brew bundle install --no-upgrade --file="$file" || true
-        tools_prime_cache
-        for id in $missing; do
-          if tools_is_installed "$id"; then
-            log_ok "Instalada: $id"
-          else
-            log_err "No se pudo instalar $id (detalles en el log)"
-            failed="$failed $id"
-          fi
-        done
-      fi
-      rm -f "$file"
+      total="$(echo $missing | wc -w | tr -d ' ')"
+      log_info "Instalando $total:$missing"
+      # De una en una para ver el progreso. Si falla alguna se sigue: al
+      # final se avisa de cuáles faltan.
+      for id in $missing; do
+        i=$((i + 1))
+        if [[ "$DRY_RUN" == 1 ]]; then
+          run brew install "$(tools_field "$id" 2)"
+        elif tools_brew_install "[$i/$total] $id" "$(tools_field "$id" 2)"; then
+          log_ok "[$i/$total] $id"
+        else
+          log_err "[$i/$total] No se pudo instalar $id (detalles en el log)"
+          failed="$failed $id"
+        fi
+      done
+      brew_cache_reset
     fi
   fi
 

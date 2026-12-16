@@ -11,7 +11,7 @@ Loaded in every project. A project's own CLAUDE.md/AGENTS.md wins where they dis
 
 ## Route by task
 
-Before acting, match the task to a skill and load it; its steps replace your default approach. A skill that is not installed is skipped: follow the protocol below instead. Skills from Claude Code plugins may carry the plugin's prefix (`mattpocock-skills:`, `cc-skills-golang:`). A project skill covering the same ground runs alongside these, and its conventions win.
+Before acting, match the task to a skill and load it; its steps replace your default approach. A skill that is not installed is skipped: follow the protocol below instead. A project skill covering the same ground runs alongside these, and its conventions win.
 
 | Task | Skill |
 |---|---|
