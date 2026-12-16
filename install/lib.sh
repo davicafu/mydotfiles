@@ -164,6 +164,8 @@ ensure_line() {
   if [[ "$DRY_RUN" == 1 ]]; then
     run "echo '$line' >> $file"
   else
+    # Si el fichero no acaba en salto de línea, la línea quedaría pegada.
+    [[ -s "$file" && -n "$(tail -c 1 "$file")" ]] && printf '\n' >>"$file"
     printf '%s\n' "$line" >>"$file"
   fi
   log_ok "Añadido a $file: $line"

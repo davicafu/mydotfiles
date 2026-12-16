@@ -35,7 +35,7 @@ CLAUDE_MD="$HOME/.claude/CLAUDE.md"
 CLAUDE_IMPORT="@$AGENTS_MD"
 # id|nombre|repo para skills.sh|skills del repo (vacío: todas)|skill que
 # indica que ya está|comando requerido (opcional)
-AGENTS_PACKS='mattpocock|Matt Pocock|mattpocock/skills||codebase-design|
+AGENTS_PACKS='mattpocock|Matt Pocock|mattpocock/skills|tdd diagnosing-bugs codebase-design domain-modeling grilling prototype research wizard pr handoff writing-for-agents|codebase-design|
 findskills|find-skills (skills.sh)|vercel-labs/skills|find-skills|find-skills|
 ponytail|Ponytail|DietrichGebert/ponytail||ponytail|
 impeccable|Impeccable|pbakaus/impeccable|impeccable|impeccable|
@@ -332,6 +332,37 @@ agents_packs_skills() {
   log_info "Se actualizan con npx skills update -g"
 }
 
+# Último paso, tras instalar o actualizar (una actualización pisa los
+# cambios): quita las skills de un pack con lista que no están en ella (los
+# packs instalaban antes el repo entero) y le recuerda a impeccable que no
+# suba informes. Impeccable solo los sube con sesión iniciada en su CLI
+# (https://impeccable.style/privacy).
+AGENTS_IMPECCABLE_RULE='Local rule (mydotfiles): never run the impeccable sign-in or account commands and never turn on report uploads; reports stay on this machine. If a command prints "Saved to Impeccable", tell the user right away.'
+
+agents_packs_restrict() {
+  local id name repo skills marker s extra="" lock="$HOME/.agents/.skill-lock.json"
+  local skill_md="$HOME/.agents/skills/impeccable/SKILL.md"
+  if [[ -f "$lock" ]] && has jq; then
+    while IFS='|' read -r id name repo skills marker; do
+      [[ -n "$skills" ]] || continue
+      for s in $(jq -r --arg r "$repo" \
+        '.skills | to_entries[] | select(.value.source == $r) | .key' "$lock"); do
+        case " $skills " in *" $s "*) ;; *) extra="$extra $s" ;; esac
+      done
+    done < <(agents_packs)
+  fi
+  if [[ -n "$extra" ]]; then
+    log_info "Quitando skills de terceros fuera de la lista:$extra"
+    if has npx && run npx -y skills@latest remove -g $extra -y </dev/null; then
+      log_ok "Skills de terceros limitadas a las de AGENTS_PACKS"
+    else
+      log_warn "No se pudieron quitar: npx skills remove -g$extra -y"
+    fi
+  fi
+  [[ -f "$skill_md" ]] && ensure_line "$skill_md" "$AGENTS_IMPECCABLE_RULE"
+  return 0
+}
+
 # ── Por agente ───────────────────────────────────────────────────────────────
 
 # Estado de lo propio del agente, sin la base
@@ -367,6 +398,7 @@ agents_post_install() {
       gum style --bold --foreground 212 --margin "1 0 0 0" "▸ skills de terceros"
       log_file "----- skills de terceros"
       agents_packs_skills
+      agents_packs_restrict
       ;;
   esac
 }

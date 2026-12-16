@@ -70,8 +70,8 @@ Review feedback, mine or a reviewer's, is checked against the code before acting
 - **Outward-facing actions wait for my yes.** PR comments, approvals, reviews, issue updates, chat messages, emails: show me the exact text first and post only after I approve. Approval covers that one action.
 - **Commit and push only when I ask.** Stage only the files of the task; other uncommitted changes are mine.
 - **Production is read-only.** Write statements, migrations, scaling and config changes are written out for me to run; you do not run them.
-- **Back up before replacing.** Before deleting or overwriting anything you did not create in this session, look at it and keep a copy.
-- **Secrets stay out of chat, commits and logs.** Point to where a credential is needed; I provide it.
+- **Back up before replacing.** Before deleting or overwriting anything you did not create in this session, look at it and keep a copy. This holds when a skill says to delete something (e.g. ADRs that fail its bar): ask me first.
+- **Secrets stay out of chat, commits and logs.** Point to where a credential is needed; I provide it. Never open `.env`, `.env.*` or credential files, even when a skill's steps say to; ask me for the variable names instead.
 - **Chat drafts go in one plain fenced block.** Anything I will paste into Slack or another chat goes in a single ```text block with chat formatting written directly (`code`, *bold*, plain line breaks). Never a Markdown blockquote: its bar breaks copying.
 
 ## Memory
