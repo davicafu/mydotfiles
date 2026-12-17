@@ -57,6 +57,13 @@ Do not assume a commit's timestamp proves when the work was performed.
 
 ## Sources
 
+### 0. My Tasks (primary source)
+
+Run `mytasks sync`, then `mytasks daily` for Yesterday / Today / Blocked, and `mytasks show <id>`
+for the tasks it names (PRs, proof, blockers). Use `mytasks deploy` to state whether today's
+production tag is live. Use sessions and Git only to fill gaps or add detail. If `mytasks` fails,
+say so under Limitations and fall back to the other sources.
+
 ### 1. Claude Code conversation history
 
 Look for available local session history. A common location is:
@@ -113,7 +120,7 @@ Inspect relevant existing notes when available, such as:
 - `TASKS.md`
 - Relevant project documentation.
 
-Do not read unrelated files indiscriminately or create additional tracking systems.
+Do not read unrelated files indiscriminately. My Tasks is the tracking system; do not create others.
 
 ## Reconstructing the day
 
@@ -221,7 +228,7 @@ Aim for approximately 30–60 seconds, prioritizing accuracy over length.
 
 Mention the most important work, the actual outcome, the next step, and relevant blockers.
 
-Make this section easy to copy and read aloud.
+Write it as a plain Markdown paragraph, easy to read on screen and aloud. Never wrap it in a fenced code block or a blockquote: it is read aloud, not pasted into a chat, so the rule about chat drafts in code blocks does not apply here.
 
 ## Items Requiring Confirmation
 
@@ -241,24 +248,30 @@ Do not overstate the completeness of the analysis.
 
 ## Saving the report
 
-Save the report at:
-
-`~/private-daily/YYYY-MM-DD.md`
+Save the report at `~/private-daily/YYYY-MM-DD.md` when the requested date falls in the current month, or at `~/private-daily/archive/YYYY-MM/YYYY-MM-DD.md` when it falls in an earlier month.
 
 Use the requested working date, not necessarily today's date.
+
+The folder is laid out so the newest report is always first:
+
+- The top level holds `README.md` and only the current month's reports.
+- `archive/YYYY-MM/` holds each earlier month's reports.
+- `README.md` is the index: a `## YYYY-MM` heading per month, newest month first, and under each a link per report, newest date first. The current month links to `YYYY-MM-DD.md`; archived months link to `archive/YYYY-MM/YYYY-MM-DD.md`.
 
 1. Resolve `~` to my actual home directory.
 2. Determine the current Git repository root.
 3. Verify that the destination is outside the current repository.
 4. If it is inside the repository, do not write the file.
 5. Create `~/private-daily/` if necessary.
-6. Check whether a report already exists for that date.
+6. Check whether a report already exists for that date, at the top level or in its `archive/YYYY-MM/` folder.
 7. If it exists, read it and update it carefully without duplicating tasks or discarding useful information.
-8. Do not create unnecessary copies or temporary files.
-9. Do not save conversation transcripts.
-10. Do not modify application code, `.gitignore`, `CLAUDE.md`, or project settings.
-11. Do not upload or publish the report to external services.
-12. Never claim the report was saved until the write operation succeeds.
+8. Move every top-level report from an earlier month into `archive/YYYY-MM/` (create the folder if needed). Move only; never delete, rename or rewrite those reports.
+9. Rebuild `README.md` from the report files on disk, as described above.
+10. Do not create unnecessary copies or temporary files.
+11. Do not save conversation transcripts.
+12. Do not modify application code, `.gitignore`, `CLAUDE.md`, or project settings.
+13. Do not upload or publish the report to external services.
+14. Never claim the report was saved until the write operation succeeds.
 
 If saving fails, state the reason and still display the complete report.
 
@@ -283,7 +296,7 @@ Show the sections in this order:
 
 At the end, state the file path:
 
-`Saved to: ~/private-daily/YYYY-MM-DD.md`
+`Saved to: <the path actually written>`
 
 If saving failed, state:
 
@@ -312,7 +325,7 @@ Claude Code may retain its own conversation history and other records independen
 When finished:
 
 1. Display the complete report in English in the conversation.
-2. Make the spoken standup version easy to copy.
+2. Show the spoken standup version as a plain paragraph, never a code block or blockquote.
 3. State the private report path if saving succeeded.
 4. Explain important uncertainties or limitations.
 5. Never claim that all conversations were reviewed unless this was established.
@@ -320,4 +333,4 @@ When finished:
 
 The expected workflow is:
 
-Run `/daily`, review the complete report on screen, copy the spoken standup version, and find the saved Markdown file in `~/private-daily/`.
+Run `/daily`, review the complete report on screen, copy the spoken standup version, and find the saved Markdown file in `~/private-daily/` (newest first in `README.md`; earlier months under `archive/`).
