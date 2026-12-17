@@ -3,21 +3,40 @@
 # Node y Engram en GENTLESHELL_TARGET, sin tocar ~/.pi ni el pi de la máquina,
 # y los lanzadores gentle-shell y gs en ~/.local/bin.
 #
-# Requisitos del instalador: gentle-ai fuera del prefijo de Homebrew (módulo
-# gentleai) y una carpeta padre privada (0700) para el destino; el home de
-# macOS es 0750, por eso el destino va dentro de ~/.gentle-shell. Sin TUI:
-# --inspect da la huella de la selección y --confirm la instala.
+# El instalador es `gentle-ai shell install`: se baja el binario de gentle-ai
+# con su script oficial (modo binario, comprueba el SHA-256) a una carpeta
+# temporal, se usa y se borra; Gentle Shell trae su propio gentle-ai. No vale
+# el de brew: se niega a arrancar desde el prefijo de Homebrew. El destino
+# necesita una carpeta padre privada (0700); el home de macOS es 0750, por eso
+# va dentro de ~/.gentle-shell. Sin TUI: --inspect da la huella de la
+# selección y --confirm la instala.
+#
+# Con Claude Code en la máquina, ofrece pi-claude-subscription: los modelos
+# de Claude en Gentle Shell con la suscripción Pro/Max, a través del Agent SDK
+# y el login de Claude Code (no carga ~/.claude/settings.json ni sus hooks).
+# Es opcional y no cuenta en el estado: el uso queda sujeto a los términos del
+# plan y Anthropic puede cambiar cómo lo factura.
 #
 # La config del agente (PI_CODING_AGENT_DIR) queda en GENTLESHELL_TARGET/agent;
 # ahí se enlaza AGENTS.md (agents_setup). Se actualiza desde el propio Gentle
 # Shell (/gentle:status).
 
-GENTLESHELL_TARGET="$HOME/.gentle-shell/shell"
-GENTLESHELL_AGENT="$GENTLESHELL_TARGET/agent"
+# Carpeta base configurable (GENTLESHELL_DIR o --gentleshell-dir); el destino
+# es su subcarpeta shell, porque el instalador exige que el padre del destino
+# sea privado (0700) y el home de macOS es 0750. La base no puede ser el home.
+gentleshell_set_dir() {
+  GENTLESHELL_DIR="${1%/}"
+  GENTLESHELL_TARGET="$GENTLESHELL_DIR/shell"
+  GENTLESHELL_AGENT="$GENTLESHELL_TARGET/agent"
+}
+gentleshell_set_dir "${GENTLESHELL_DIR:-$HOME/.gentle-shell}"
+GENTLEAI_SCRIPT="https://raw.githubusercontent.com/Gentleman-Programming/gentle-ai/main/scripts/install.sh"
 
-gentleshell_desc() { echo "Gentle Shell workspace de agentes sobre pi y gentle-ai"; }
+gentleshell_desc() { echo "Gentle Shell workspace de agentes sobre pi"; }
 gentleshell_supported() { [[ "$(os_kind)" == mac ]]; }
 gentleshell_default() { return 0; }
+
+GENTLESHELL_CLAUDE_PKG="pi-claude-subscription"
 
 gentleshell_ok() { [[ -x "$GENTLESHELL_TARGET/bin/gentle-shell" ]]; }
 
@@ -25,29 +44,58 @@ gentleshell_status() {
   if gentleshell_ok; then agents_setup_status gentleshell; else echo pending; fi
 }
 
+# Instala con un gentle-ai temporal en $1
+gentleshell_run_installer() {
+  local bin="$1/gentle-ai" conf
+  curl -fsSL "$GENTLEAI_SCRIPT" | bash -s -- --method binary --dir "$1"
+  conf="$("$bin" shell install --target "$GENTLESHELL_TARGET" --mode separate --inspect |
+    awk '/^Confirmation:/ {print $2}')"
+  if [[ -z "$conf" ]]; then
+    log_err "gentle-ai shell install --inspect no dio confirmación"
+    return 1
+  fi
+  log_info "Instalando Gentle Shell en $GENTLESHELL_TARGET (tarda alrededor de un minuto)"
+  run "$bin" shell install --target "$GENTLESHELL_TARGET" --mode separate --confirm "$conf" </dev/null
+}
+
 gentleshell_install() {
-  local conf
+  local tmp rc=0
   if gentleshell_ok; then
     log_skip "Gentle Shell ya instalado en $GENTLESHELL_TARGET"
   else
-    gentleai_ok || gentleai_install
-    run mkdir -p -m 700 "$(dirname "$GENTLESHELL_TARGET")"
-    run chmod 700 "$(dirname "$GENTLESHELL_TARGET")"
+    if [[ "$GENTLESHELL_DIR" == "$HOME" || -z "$GENTLESHELL_DIR" ]]; then
+      log_err "La carpeta de Gentle Shell no puede ser el home (se pone en 0700): usa p. ej. ~/.gentleshell"
+      return 1
+    fi
+    run mkdir -p -m 700 "$GENTLESHELL_DIR"
+    run chmod 700 "$GENTLESHELL_DIR"
     if [[ "$DRY_RUN" == 1 ]]; then
-      log_info "[dry-run] gentle-ai shell install --target $GENTLESHELL_TARGET --mode separate"
+      log_info "[dry-run] gentle-ai (temporal) shell install --target $GENTLESHELL_TARGET --mode separate"
     else
-      conf="$("$GENTLEAI_BIN" shell install --target "$GENTLESHELL_TARGET" --mode separate --inspect |
-        awk '/^Confirmation:/ {print $2}')"
-      if [[ -z "$conf" ]]; then
-        log_err "gentle-ai shell install --inspect no dio confirmación"
-        return 1
-      fi
-      log_info "Instalando Gentle Shell en $GENTLESHELL_TARGET (tarda alrededor de un minuto)"
-      run "$GENTLEAI_BIN" shell install --target "$GENTLESHELL_TARGET" --mode separate --confirm "$conf" </dev/null
+      tmp="$(mktemp -d "${TMPDIR:-/tmp}/mydotfiles-gentleai.XXXXXX")"
+      gentleshell_run_installer "$tmp" || rc=$?
+      rm -rf "$tmp"
+      [[ "$rc" == 0 ]] || return "$rc"
       log_ok "Gentle Shell instalado: gentle-shell (o gs)"
     fi
   fi
   if gentleshell_ok; then
     agents_setup gentleshell
+    gentleshell_claude
   fi
+}
+
+gentleshell_claude_ok() {
+  command grep "$GENTLESHELL_CLAUDE_PKG" "$GENTLESHELL_AGENT/settings.json" >/dev/null 2>&1
+}
+
+gentleshell_claude() {
+  if gentleshell_claude_ok; then
+    log_skip "$GENTLESHELL_CLAUDE_PKG ya instalado en Gentle Shell"
+    return 0
+  fi
+  claude_ok || return 0
+  confirm "¿Instalar $GENTLESHELL_CLAUDE_PKG (Claude en Gentle Shell con tu suscripción Pro/Max)?" || return 0
+  run "$GENTLESHELL_TARGET/bin/pi" install "npm:$GENTLESHELL_CLAUDE_PKG"
+  log_ok "$GENTLESHELL_CLAUDE_PKG instalado: en Gentle Shell, /model claude-sdk/... (con claude ya logueado)"
 }

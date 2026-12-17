@@ -27,7 +27,7 @@ for f in "$DOTFILES"/install/modules/*.sh; do
 done
 
 # Orden de instalación
-MODULES="font git tools zsh p10k tmux zellij rust nvim go ghostty karabiner wezterm claude opencode gentleai gentleshell agents zed orca herdr ollama monitorcontrol"
+MODULES="font git tools zsh p10k tmux zellij rust nvim go ghostty karabiner wezterm claude gentleshell agents engrammonitor zed orca herdr ollama monitorcontrol"
 
 # Pantallas de la TUI, por secciones ("Sección|módulos", una por línea). Todo
 # es de selección múltiple; las secciones sin módulos del SO no se muestran.
@@ -37,7 +37,7 @@ Prompt|p10k
 Multiplexor|tmux zellij'
 SCREEN_PACKAGES='Sistema|font git karabiner monitorcontrol
 Editores y lenguajes|nvim zed go rust
-IA|claude opencode gentleai gentleshell agents herdr orca ollama'
+IA|claude gentleshell agents engrammonitor herdr orca ollama'
 
 usage() {
   cat <<EOF
@@ -58,8 +58,9 @@ Opciones:
   -a, --all       Instala todos los módulos por defecto sin TUI
   -o, --os SO     SO destino: mac | linux | wsl (por defecto, el detectado)
       --nvim V    Variante de nvim: repo (por defecto) | limpia (LazyVim starter)
-      --opencode V
-                  Variante de opencode: repo (por defecto) | limpia (sin config)
+      --gentleshell-dir DIR
+                  Carpeta de Gentle Shell (por defecto ~/.gentle-shell; también
+                  GENTLESHELL_DIR). Se instala en DIR/shell y DIR queda en 0700
       --tools L   Herramientas CLI separadas por comas (p. ej. eza,bat,fzf)
   -s, --status    Igual que status
   -n, --dry-run   Muestra lo que haría sin cambiar nada
@@ -314,16 +315,6 @@ choose_nvim_variant() {
     awk '{print $1}'
 }
 
-# Variante de opencode, igual que la de nvim.
-choose_opencode_variant() {
-  local repo limpia
-  repo="$(printf '%-12s %s' repo "Config del repo (agentes · skills · comandos)")"
-  limpia="$(printf '%-12s %s' limpia "Sin config: valores por defecto de opencode")"
-  printf '%s\n' "$repo" "$limpia" |
-    gum choose --header "opencode (actual: $(opencode_current_variant))" --selected="$repo" |
-    awk '{print $1}'
-}
-
 # Módulos por defecto del SO destino (lo que preselecciona la TUI).
 default_modules() {
   local m
@@ -360,14 +351,9 @@ run_tui() {
     NVIM_VARIANT="$(choose_nvim_variant)"
     [[ -z "$NVIM_VARIANT" ]] && exit 0
   fi
-  if [[ " $picked " == *" opencode "* && -z "${OPENCODE_VARIANT:-}" ]]; then
-    OPENCODE_VARIANT="$(choose_opencode_variant)"
-    [[ -z "$OPENCODE_VARIANT" ]] && exit 0
-  fi
 
   gum style --border rounded --padding "0 2" --border-foreground 8 \
     "SO: $TARGET_OS" "Módulos: $picked" ${NVIM_VARIANT:+"Neovim: $NVIM_VARIANT"} \
-    ${OPENCODE_VARIANT:+"opencode: $OPENCODE_VARIANT"} \
     ${TOOLS_SET:+"Herramientas: ${TOOLS_SELECTED:-ninguna}"}
   confirm "¿Instalar?" || exit 0
   install_modules $picked
@@ -384,7 +370,7 @@ run_modules() {
   [[ -n "$LOG_FILE" ]] || log_init "$ORIGINAL_ARGS"
   # Para que los módulos sepan qué más se instala (agents_setup)
   RUN_MODULES=" $* "
-  log_file "MODULES $* ${NVIM_VARIANT:+(nvim: $NVIM_VARIANT)} ${OPENCODE_VARIANT:+(opencode: $OPENCODE_VARIANT)}"
+  log_file "MODULES $* ${NVIM_VARIANT:+(nvim: $NVIM_VARIANT)}"
   for m in "$@"; do
     gum style --bold --foreground 212 --margin "1 0 0 0" "▸ $m"
     log_file "----- $m"
@@ -468,7 +454,7 @@ run_update() {
   # Skills de terceros (agents_post_update): sin módulos pedidos, o si se
   # pide agents o un agente
   case " ${requested:- agents} " in
-    *" agents "* | *" claude "* | *" opencode "* | *" gentleshell "*) UPDATE_SKILLS=1 ;;
+    *" agents "* | *" claude "* | *" gentleshell "*) UPDATE_SKILLS=1 ;;
   esac
   # shellcheck disable=SC2086
   run_modules update $picked
@@ -511,15 +497,13 @@ main() {
             ;;
         esac
         ;;
-      --opencode)
+      --gentleshell-dir)
         shift
-        case "${1:-}" in
-          repo | limpia) OPENCODE_VARIANT="$1" ;;
-          *)
-            log_err "Variante de opencode no válida: ${1:-} (repo | limpia)"
-            exit 1
-            ;;
-        esac
+        if [[ -z "${1:-}" ]]; then
+          log_err "--gentleshell-dir necesita una ruta"
+          exit 1
+        fi
+        gentleshell_set_dir "$1"
         ;;
       -o | --os)
         shift

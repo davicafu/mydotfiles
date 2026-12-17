@@ -3,7 +3,7 @@
 #
 # Base común: cada skill se copia a ~/.agents/skills/<skill> (layout de
 # `npx skills add -g`) y agents/AGENTS.md se enlaza en ~/.agents/AGENTS.md.
-# Las skills se copian una vez y no se refrescan, como la config de opencode:
+# Las skills se copian una vez y no se refrescan:
 # lo que cambies en la máquina se pasa al repo a mano. AGENTS.md es un enlace:
 # los cambios del repo llegan solos.
 #
@@ -11,12 +11,9 @@
 #   claude       enlaza cada skill en ~/.claude/skills y añade una línea que
 #                importa agents/AGENTS.md a ~/.claude/CLAUDE.md, que es de
 #                cada máquina (Claude Code no lee AGENTS.md)
-#   opencode     lee ~/.agents/skills y carga ~/.agents/AGENTS.md por
-#                `instructions` en opencode.json (variante repo) o con
-#                AGENTS.md enlazado en ~/.config/opencode (variante limpia)
 #   pi           lee ~/.agents/skills; AGENTS.md enlazado en ~/.pi/agent
 #   gentleshell  igual que pi, en ~/.gentle-shell/shell/agent
-# Los módulos claude, opencode y gentleshell lo hacen al instalarse; este
+# Los módulos claude y gentleshell lo hacen al instalarse; este
 # módulo lo hace para todos los agentes que encuentre, también los que no
 # instaló este repo. Un AGENTS.md que ya existe no se toca. El AGENTS.md de
 # cada proyecto manda sobre estas instrucciones.
@@ -24,7 +21,7 @@
 # Packs de skills de terceros (AGENTS_PACKS) no van en el repo: se instalan
 # con el CLI de skills.sh (npx skills, necesita Node) para todos los agentes de
 # la máquina a la vez, igual en todos: la copia queda en ~/.agents/skills
-# (opencode, pi y Gentle Shell) y skills.sh la enlaza en ~/.claude/skills
+# (pi y Gentle Shell) y skills.sh la enlaza en ~/.claude/skills
 # para Claude Code. Se ofrecen en una lista, con las que faltan marcadas, una
 # vez por ejecución y al final de todo (agents_post_install), cuando ya están
 # instalados todos los agentes de esa ejecución; si ya están, se actualizan. Un pack con requisito (p. ej. go) solo se ofrece si
@@ -43,7 +40,7 @@ frontend|diseño frontend (Anthropic)|anthropics/skills|frontend-design|frontend
 web|React y web (Vercel)|vercel-labs/agent-skills|vercel-react-best-practices web-design-guidelines vercel-composition-patterns|vercel-react-best-practices|node
 golang|Go (samber)|samber/cc-skills-golang||golang-testing|go
 tauri|Tauri v2|nodnarbnitram/claude-code-extensions|tauri-v2|tauri-v2|cargo'
-AGENTS_ALL="claude opencode pi gentleshell"
+AGENTS_ALL="claude pi gentleshell"
 
 agents_desc() { echo "AI Agents skills e instrucciones para todos los agentes"; }
 agents_supported() { return 0; }
@@ -61,7 +58,6 @@ agents_skills() {
 agents_present() {
   case "$1" in
     claude) claude_ok || [[ -d "$HOME/.claude" ]] ;;
-    opencode) has opencode || [[ -d "$CONFIG_DIR/opencode" ]] ;;
     pi) has pi || [[ -d "$HOME/.pi/agent" ]] ;;
     gentleshell) gentleshell_ok ;;
   esac
@@ -147,30 +143,6 @@ agents_claude_install() {
   ensure_line "$CLAUDE_MD" "$CLAUDE_IMPORT"
 }
 
-# ── opencode ─────────────────────────────────────────────────────────────────
-
-# Lee ~/.agents/skills tal cual. Las instrucciones las carga la variante repo
-# con `instructions` en opencode.json; la limpia no tiene config, así que se
-# le enlaza AGENTS.md (si no, opencode leería ~/.claude/CLAUDE.md con el @ sin
-# resolver).
-agents_opencode_md() {
-  local cfg="$CONFIG_DIR/opencode"
-  [[ -f "$cfg/$OPENCODE_CLEAN_MARKER" ]] && echo "$cfg/AGENTS.md"
-  return 0
-}
-
-agents_opencode_status() {
-  local md
-  md="$(agents_opencode_md)"
-  if [[ -n "$md" ]]; then link_status "$AGENTS_MD" "$md"; else echo ok; fi
-}
-
-agents_opencode_install() {
-  local md
-  md="$(agents_opencode_md)"
-  if [[ -n "$md" ]]; then agents_link_md "$md"; fi
-}
-
 # ── pi y Gentle Shell ────────────────────────────────────────────────────────
 
 agents_pi_md() {
@@ -193,14 +165,12 @@ agents_packs() {
   done <<<"$AGENTS_PACKS"
 }
 
-# Agentes para skills.sh. pi escribe en ~/.agents/skills, que leen opencode,
-# pi y Gentle Shell: con ese basta para los tres (opencode con su propio
-# nombre las duplicaría en ~/.config/opencode/skills). Claude Code necesita
-# su enlace en ~/.claude/skills.
+# Agentes para skills.sh. pi escribe en ~/.agents/skills, que leen pi y
+# Gentle Shell. Claude Code necesita su enlace en ~/.claude/skills.
 agents_packs_targets() {
   local t=""
   agents_present claude && t="claude-code"
-  if agents_present opencode || agents_present pi || agents_present gentleshell; then
+  if agents_present pi || agents_present gentleshell; then
     t="${t:+$t }pi"
   fi
   echo "$t"
@@ -369,7 +339,6 @@ agents_packs_restrict() {
 agents_own_status() {
   case "$1" in
     claude) agents_claude_status ;;
-    opencode) agents_opencode_status ;;
     pi | gentleshell) link_status "$AGENTS_MD" "$(agents_pi_md "$1")" ;;
   esac
 }
@@ -377,7 +346,6 @@ agents_own_status() {
 agents_own_install() {
   case "$1" in
     claude) agents_claude_install ;;
-    opencode) agents_opencode_install ;;
     pi | gentleshell) agents_link_md "$(agents_pi_md "$1")" ;;
   esac
 }
@@ -394,7 +362,7 @@ agents_setup() {
 # si en esta ejecución iba algún agente o el módulo agents.
 agents_post_install() {
   case "${RUN_MODULES:-}" in
-    *" claude "* | *" opencode "* | *" gentleshell "* | *" agents "*)
+    *" claude "* | *" gentleshell "* | *" agents "*)
       gum style --bold --foreground 212 --margin "1 0 0 0" "▸ skills de terceros"
       log_file "----- skills de terceros"
       agents_packs_skills
