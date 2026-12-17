@@ -302,6 +302,113 @@ brew_bundle() {
   log_ok "Paquetes de $1 instalados"
 }
 
+# ── Actualizaciones ──────────────────────────────────────────────────────────
+
+# Las comprobaciones lentas (brew outdated, rustup check, git ls-remote) se
+# lanzan a la vez en segundo plano con outdated_start y escriben en
+# OUTDATED_DIR; outdated_wait espera y deja BREW_OUTDATED en el shell actual.
+# brew usa el índice local: `mydotfiles update` hace antes brew update.
+OUTDATED_DIR=""
+BREW_OUTDATED=""
+
+outdated_start() {
+  OUTDATED_DIR="$(mktemp -d "${TMPDIR:-/tmp}/mydotfiles-outdated.XXXXXX")"
+  if has brew; then
+    { brew outdated --formula --verbose && brew outdated --cask --verbose; } \
+      >"$OUTDATED_DIR/brew" 2>/dev/null &
+  fi
+}
+
+outdated_wait() {
+  wait
+  BREW_OUTDATED=" $(awk '{ n = $1; sub(/.*\//, "", n); printf "%s ", n }' "$OUTDATED_DIR/brew" 2>/dev/null) "
+}
+
+outdated_cleanup() {
+  [[ -n "$OUTDATED_DIR" ]] && rm -rf "$OUTDATED_DIR"
+  OUTDATED_DIR=""
+}
+
+# true si la fórmula o cask (admite tap/nombre) tiene versión nueva.
+brew_is_outdated() { [[ "$BREW_OUTDATED" == *" ${1##*/} "* ]]; }
+
+# "nombre (instalada) < nueva" de brew outdated --verbose.
+brew_outdated_line() {
+  awk -v n="${1##*/}" '{ m = $1; sub(/.*\//, "", m) } m == n { print; exit }' "$OUTDATED_DIR/brew" 2>/dev/null
+}
+
+# Entradas desactualizadas de los Brewfiles dados, como "brew nombre".
+brewfile_outdated() {
+  local f kind name
+  for f in "$@"; do
+    [[ -f "$(brewfile "$f")" ]] || continue
+    while read -r kind name; do
+      brew_has "$name" && brew_is_outdated "$name" && echo "$kind $name"
+    done < <(brewfile_entries "$f")
+  done
+  return 0
+}
+
+# Actualiza solo lo desactualizado de los Brewfiles dados.
+brew_upgrade_brewfiles() {
+  local kind name formulas="" casks="" line
+  while read -r kind name; do
+    [[ -n "$name" ]] || continue
+    line="$(brew_outdated_line "$name")"
+    log_info "${line:-$name}"
+    if [[ "$kind" == cask ]]; then casks="$casks $name"; else formulas="$formulas $name"; fi
+  done < <(brewfile_outdated "$@")
+  if [[ -z "$formulas$casks" ]]; then
+    log_skip "Paquetes de brew al día"
+    return 0
+  fi
+  # shellcheck disable=SC2086
+  [[ -z "$formulas" ]] || run brew upgrade --formula $formulas
+  # shellcheck disable=SC2086
+  [[ -z "$casks" ]] || run brew upgrade --cask $casks
+  brew_cache_reset
+  log_ok "Actualizado con brew:$formulas$casks"
+}
+
+# Ejecuta un comando con tiempo límite en segundos (timeout no existe en
+# todos los macOS; perl sí).
+with_timeout() {
+  local secs="$1"
+  shift
+  if has timeout; then
+    timeout "$secs" "$@"
+  else
+    perl -e 'alarm shift; exec @ARGV' "$secs" "$@"
+  fi
+}
+
+# Escribe en el fichero dado el nombre del repo clonado si el remoto tiene
+# commits nuevos. Para lanzar en segundo plano.
+git_check_remote() {
+  local dir="$1" out="$2" remote local_head
+  [[ -d "$dir/.git" ]] || return 0
+  remote="$(GIT_TERMINAL_PROMPT=0 with_timeout 8 git -C "$dir" ls-remote origin HEAD 2>/dev/null | cut -f1)"
+  local_head="$(git -C "$dir" rev-parse HEAD 2>/dev/null)"
+  [[ -n "$remote" && "$remote" != "$local_head" ]] && echo "$(basename "$dir")" >>"$out"
+  return 0
+}
+
+# Lleva un repo clonado a la última versión del remoto. Son clones de solo
+# lectura (plugins): si tienen cambios locales no se tocan.
+git_pull_clone() {
+  local dir="$1"
+  if [[ -n "$(git -C "$dir" status --porcelain 2>/dev/null)" ]]; then
+    log_warn "$(basename "$dir") tiene cambios locales: no se actualiza"
+    return 0
+  fi
+  run git -C "$dir" fetch --depth 1 origin HEAD
+  run git -C "$dir" reset --hard --quiet FETCH_HEAD
+  if [[ -f "$dir/.gitmodules" ]]; then
+    run git -C "$dir" submodule update --init --depth 1
+  fi
+  log_ok "$(basename "$dir") actualizado"
+}
+
 # ── WSL ──────────────────────────────────────────────────────────────────────
 
 # win32yank para el portapapeles de tmux y nvim en WSL.

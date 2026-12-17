@@ -127,3 +127,28 @@ tools_fallback() {
     atuin) echo "Ctrl-R usa el historial normal de zsh" ;;
   esac
 }
+
+# Herramientas del catálogo instaladas y con versión nueva (fórmulas)
+tools_outdated_list() {
+  local id formula def desc
+  while IFS='|' read -r id formula def desc; do
+    brew_has "$formula" && brew_is_outdated "$formula" && echo "$formula"
+  done < <(tools_catalog)
+  return 0
+}
+
+tools_outdated() { [[ -n "$(tools_outdated_list)" ]]; }
+
+tools_update() {
+  local formulas f
+  formulas="$(tools_outdated_list | tr '\n' ' ')"
+  if [[ -z "${formulas// /}" ]]; then
+    log_skip "Herramientas al día"
+    return 0
+  fi
+  for f in $formulas; do log_info "$(brew_outdated_line "$f")"; done
+  # shellcheck disable=SC2086
+  run brew upgrade --formula $formulas
+  brew_cache_reset
+  log_ok "Herramientas actualizadas: $formulas"
+}

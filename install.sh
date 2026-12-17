@@ -1,11 +1,23 @@
 #!/usr/bin/env bash
 # Instalador idempotente de mydotfiles con TUI (gum).
-# Se puede ejecutar tantas veces como se quiera: solo aplica lo que falta.
+# Se puede ejecutar tantas veces como se quiera: install solo aplica lo que
+# falta; update actualiza lo instalado. Se enlaza como ~/.local/bin/mydotfiles.
 
 set -o pipefail
 
-DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# El repo es donde está el script, también si se llama por el enlace
+# mydotfiles (readlink -f no existe en todos los macOS).
+_self="${BASH_SOURCE[0]}"
+while [[ -L "$_self" ]]; do
+  _link="$(readlink "$_self")"
+  case "$_link" in
+    /*) _self="$_link" ;;
+    *) _self="$(dirname "$_self")/$_link" ;;
+  esac
+done
+DOTFILES="$(cd "$(dirname "$_self")" && pwd)"
 export DOTFILES
+MYDOTFILES_BIN="$HOME/.local/bin/mydotfiles"
 
 # shellcheck source=install/lib.sh
 source "$DOTFILES/install/lib.sh"
@@ -29,9 +41,18 @@ IA|claude opencode gentleai gentleshell agents herdr orca ollama'
 
 usage() {
   cat <<EOF
-Uso: ./install.sh [opciones] [módulo...]
+Uso: mydotfiles [install | update | status] [opciones] [módulo...]
+     (o ./install.sh desde el repo)
 
-Sin argumentos abre la TUI para elegir módulos.
+Comandos:
+  install         Instala lo que falta; lo ya instalado no se toca (por defecto)
+  update          Actualiza lo instalado: paquetes de brew, plugins de tmux,
+                  Rust y Go (con confirmación), skills y config copiadas del
+                  repo (con confirmación y backup) y skills de terceros
+  status          Muestra el estado de cada módulo y si hay actualización
+
+Sin módulos, install y update abren la TUI (update solo con lo que tiene
+actualización; con -y o --all lo actualiza todo sin preguntar cuál).
 
 Opciones:
   -a, --all       Instala todos los módulos por defecto sin TUI
@@ -40,7 +61,7 @@ Opciones:
       --opencode V
                   Variante de opencode: repo (por defecto) | limpia (sin config)
       --tools L   Herramientas CLI separadas por comas (p. ej. eza,bat,fzf)
-  -s, --status    Muestra el estado de cada módulo y sale
+  -s, --status    Igual que status
   -n, --dry-run   Muestra lo que haría sin cambiar nada
   -y, --yes       Responde que sí a todas las confirmaciones
   -h, --help      Muestra esta ayuda
@@ -125,11 +146,88 @@ load_status() {
 
 module_status() { eval "echo \"\$STATUS_$1\""; }
 
-print_status() {
+# ── Actualizaciones ──────────────────────────────────────────────────────────
+#
+# Cada módulo puede definir:
+#   <m>_brewfiles        Brewfiles que actualiza (por defecto el suyo, si hay)
+#   <m>_outdated_start   lanza en segundo plano comprobaciones lentas, que
+#                        escriben en el directorio que recibe (OUTDATED_DIR)
+#   <m>_outdated         true si hay algo que actualizar (por defecto, algo
+#                        de sus Brewfiles desactualizado)
+#   <m>_update           actualiza (por defecto, brew upgrade de lo anterior)
+
+has_fn() { declare -F "$1" >/dev/null; }
+
+module_brewfiles() {
+  if has_fn "${1}_brewfiles"; then
+    "${1}_brewfiles"
+  elif [[ -f "$(brewfile "$1")" ]]; then
+    echo "$1"
+  fi
+}
+
+module_outdated() {
+  if has_fn "${1}_outdated"; then
+    "${1}_outdated"
+  else
+    # shellcheck disable=SC2046
+    [[ -n "$(brewfile_outdated $(module_brewfiles "$1"))" ]]
+  fi
+}
+
+module_update() {
+  if has_fn "${1}_update"; then
+    "${1}_update"
+  else
+    # shellcheck disable=SC2046
+    brew_upgrade_brewfiles $(module_brewfiles "$1")
+  fi
+}
+
+# Estado y, a la vez, las comprobaciones de actualización en segundo plano.
+# Rellena OUTDATED_<módulo> (1 = hay actualización) para lo instalado.
+load_status_outdated() {
   local m
+  outdated_start
+  brew_prime
+  for m in $(supported_modules); do
+    has_fn "${m}_outdated_start" && "${m}_outdated_start" "$OUTDATED_DIR"
+  done
+  load_status
+  outdated_wait
+  OUTDATED_LOADED=1
+  for m in $(supported_modules); do
+    eval "OUTDATED_$m=0"
+    [[ "$(module_status "$m")" == pending ]] && continue
+    module_outdated "$m" && eval "OUTDATED_$m=1"
+  done
+  return 0
+}
+
+module_is_outdated() { [[ "$(eval "echo \"\${OUTDATED_$1:-0}\"")" == 1 ]]; }
+
+outdated_modules() {
+  local m
+  for m in $(supported_modules); do
+    module_is_outdated "$m" && echo "$m"
+  done
+  return 0
+}
+
+print_status() {
+  local m n
   for m in $(supported_modules); do
     printf '  %s\n' "$(module_line "$m")"
   done
+  if [[ "${OUTDATED_LOADED:-0}" == 1 ]]; then
+    n="$(outdated_modules | wc -l | tr -d ' ')"
+    echo
+    if [[ "$n" == 0 ]]; then
+      printf '  \033[90mTodo al día (brew con el índice local: update lo refresca antes)\033[0m\n'
+    else
+      printf '  \033[34m↑ %s con actualización: mydotfiles update\033[0m\n' "$n"
+    fi
+  fi
 }
 
 header() {
@@ -144,9 +242,11 @@ header() {
 # recibe SIGPIPE y la tubería falla aunque haya coincidencia.
 is_supported() { supported_modules | grep -xF "$1" >/dev/null; }
 
-# Nombre, estado y descripción.
+# Nombre, estado y descripción; en azul si hay actualización.
 module_line() {
   printf '%-14s %s %s' "$1" "$(status_cell "$(module_status "$1")")" "$("${1}_desc")"
+  module_is_outdated "$1" && printf '  \033[34m↑ actualización\033[0m'
+  return 0
 }
 
 # Preseleccionado: por defecto y no instalado del todo (lo parcial sí, porque
@@ -275,9 +375,13 @@ run_tui() {
 
 # ── Instalación ──────────────────────────────────────────────────────────────
 
-install_modules() {
-  local m rc failed="" done_list=""
-  log_init "$ORIGINAL_ARGS"
+install_modules() { run_modules install "$@"; }
+
+# Ejecuta <módulo>_install o module_update de cada módulo.
+run_modules() {
+  local action="$1" m rc failed="" done_list=""
+  shift
+  [[ -n "$LOG_FILE" ]] || log_init "$ORIGINAL_ARGS"
   # Para que los módulos sepan qué más se instala (agents_setup)
   RUN_MODULES=" $* "
   log_file "MODULES $* ${NVIM_VARIANT:+(nvim: $NVIM_VARIANT)} ${OPENCODE_VARIANT:+(opencode: $OPENCODE_VARIANT)}"
@@ -289,7 +393,7 @@ install_modules() {
     # Subshell con -e: un fallo para el módulo pero no el resto
     (
       set -e
-      "${m}_install"
+      if [[ "$action" == update ]]; then module_update "$m"; else "${m}_install"; fi
     )
     rc=$?
     if [[ $rc == 0 ]]; then
@@ -303,7 +407,11 @@ install_modules() {
   # Pasos que necesitan todos los módulos ya instalados
   (
     set -e
-    agents_post_install
+    if [[ "$action" == install ]]; then
+      agents_post_install
+    elif [[ "${UPDATE_SKILLS:-0}" == 1 ]]; then
+      agents_post_update
+    fi
   ) || log_warn "Skills de terceros con errores (detalles en el log)"
 
   echo
@@ -312,17 +420,79 @@ install_modules() {
   [[ -n "$failed" ]] && gum style --foreground 1 "✗ Con errores:$failed"
   [[ -n "$LOG_FILE" ]] && gum style --foreground 8 "Log: $LOG_FILE"
   [[ -n "$failed" ]] && return 1
-  [[ "$DRY_RUN" == 1 ]] || log_info "Abre una nueva terminal para aplicar los cambios de shell"
+  [[ "$DRY_RUN" == 1 || "$action" == update ]] || log_info "Abre una nueva terminal para aplicar los cambios de shell"
+}
+
+# Comando mydotfiles en ~/.local/bin (en el PATH de zsh/conf.d). Se crea en
+# cualquier ejecución (también status), salvo con --dry-run.
+link_command() {
+  [[ "$DRY_RUN" == 1 ]] && return 0
+  [[ "$(link_status "$DOTFILES/install.sh" "$MYDOTFILES_BIN")" == ok ]] && return 0
+  link "$DOTFILES/install.sh" "$MYDOTFILES_BIN"
+  case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) log_info "~/.local/bin aún no está en el PATH (lo pone el módulo zsh): mientras, usa $MYDOTFILES_BIN" ;;
+  esac
+}
+
+# mydotfiles update: refresca el índice de brew, comprueba y actualiza los
+# módulos pedidos, o los que tienen actualización.
+run_update() {
+  local requested="$1" picked m lines
+  header
+  log_init "$ORIGINAL_ARGS"
+  has brew && brew_update_once
+  log_info "Comprobando actualizaciones..."
+  load_status_outdated
+  if [[ -n "${requested// /}" ]]; then
+    picked="$(in_install_order $requested)"
+  elif [[ "$ASSUME_YES" == 1 || "$UPDATE_ALL" == 1 || ! -t 0 || ! -t 1 ]]; then
+    picked="$(in_install_order $(outdated_modules))"
+  else
+    lines=""
+    for m in $(outdated_modules); do
+      lines="$lines$m"$'\t'"$(module_line "$m")"$'\t'1$'\n'
+    done
+    if [[ -z "$lines" ]]; then
+      picked=""
+    else
+      picked="$(printf '%s' "$lines" | choose_many "Actualizaciones disponibles")" || exit 0
+      picked="$(in_install_order $picked)"
+    fi
+  fi
+  if [[ -z "${picked// /}" ]]; then
+    log_info "Ningún módulo que actualizar"
+  else
+    log_info "Actualizando: $picked"
+  fi
+  # Skills de terceros (agents_post_update): sin módulos pedidos, o si se
+  # pide agents o un agente
+  case " ${requested:- agents} " in
+    *" agents "* | *" claude "* | *" opencode "* | *" gentleshell "*) UPDATE_SKILLS=1 ;;
+  esac
+  # shellcheck disable=SC2086
+  run_modules update $picked
+  outdated_cleanup
 }
 
 # ── Main ─────────────────────────────────────────────────────────────────────
 
 main() {
   ORIGINAL_ARGS="$*"
-  local mode=tui requested="" m
+  local mode=tui requested="" m command=install
+  case "${1:-}" in
+    install | update | status)
+      command="$1"
+      shift
+      ;;
+  esac
+  [[ "$command" == status ]] && mode=status
   while [[ $# -gt 0 ]]; do
     case "$1" in
-      -a | --all) mode=all ;;
+      -a | --all)
+        mode=all
+        UPDATE_ALL=1
+        ;;
       -s | --status) mode=status ;;
       -n | --dry-run) DRY_RUN=1 ;;
       -y | --yes) ASSUME_YES=1 ;;
@@ -379,12 +549,25 @@ main() {
   done
 
   bootstrap
+  link_command
+
+  if [[ "$command" == update && "$mode" != status ]]; then
+    for m in $requested; do
+      if ! is_supported "$m"; then
+        log_err "Módulo no disponible en $(os_kind): $m"
+        exit 1
+      fi
+    done
+    run_update "$requested"
+    return
+  fi
 
   case "$mode" in
     status)
       header
-      load_status
+      load_status_outdated
       print_status
+      outdated_cleanup
       ;;
     all)
       install_modules $(default_modules)

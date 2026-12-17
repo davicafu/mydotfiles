@@ -10,6 +10,13 @@ cd ~/mydotfiles
 ./install.sh
 ```
 
+Cualquier ejecución de `install.sh` (salvo `--dry-run`) enlaza el script como `~/.local/bin/mydotfiles`, también `status`. Para tener el comando sin instalar nada todavía:
+
+```bash
+git clone <url-del-repo> ~/mydotfiles && ~/mydotfiles/install.sh status
+```
+
+Desde ahí `mydotfiles` (`install`, `status`, `update`…) funciona desde cualquier carpeta en cuanto `~/.local/bin` esté en el PATH, que lo pone el módulo `zsh`. Hasta entonces, usa `~/.local/bin/mydotfiles` o `~/mydotfiles/install.sh`. Ver [Comando `mydotfiles` y actualizaciones](#comando-mydotfiles-y-actualizaciones).
 `install.sh` instala Homebrew y [gum](https://github.com/charmbracelet/gum) si faltan y abre una TUI que va por pasos. Cada opción muestra su estado delante de la descripción (`● instalado`, `◐ parcial`, `○ pendiente`, `✗ conflicto`), y lo que ya está instalado no sale marcado aunque sea de las de por defecto (lo parcial sí, porque le falta algo):
 
 1. **Sistema operativo:** mac, linux o wsl (por defecto, el detectado)
@@ -23,7 +30,7 @@ En las listas se marca con **espacio** o **x**, `a` marca o desmarca todo, enter
 
 Se puede ejecutar tantas veces como quieras porque solo aplica lo que falta:
 
-- Los paquetes de cada módulo (`install/brew/*.Brewfile`) se instalan con un solo `brew install` por módulo, y las herramientas todas en una llamada, con la salida de brew a la vista (descargas y progreso). Solo se instala lo que falta: no se actualiza lo que ya tienes. Homebrew se actualiza una vez por ejecución, antes de la primera instalación, y no en cada `brew install`; tampoco hace limpieza ni revisa lo que depende de lo instalado. Las dependencias desactualizadas de lo que se instala sí se actualizan: brew lo hace siempre. Para saber qué falta se compara cada Brewfile con `brew list`, una sola vez, en vez de un `brew bundle check` por módulo: el chequeo inicial tarda alrededor de un segundo.
+- Los paquetes de cada módulo (`install/brew/*.Brewfile`) se instalan con un solo `brew install` por módulo, y las herramientas todas en una llamada, con la salida de brew a la vista (descargas y progreso). Solo se instala lo que falta: no se actualiza lo que ya tienes (para eso está `mydotfiles update`, abajo). Homebrew se actualiza una vez por ejecución, antes de la primera instalación, y no en cada `brew install`; tampoco hace limpieza ni revisa lo que depende de lo instalado. Las dependencias desactualizadas de lo que se instala sí se actualizan: brew lo hace siempre. Para saber qué falta se compara cada Brewfile con `brew list`, una sola vez, en vez de un `brew bundle check` por módulo: el chequeo inicial tarda alrededor de un segundo.
 - Las configs se enlazan con symlinks. Si ya existe algo en esa ruta, se mueve a `<ruta>.backup-<fecha>` tras confirmar; nunca se borra nada.
 - `~/.zshrc` y `~/.gitconfig` no se sobrescriben: solo se añade lo que falta.
 - Cada ejecución deja un log en `~/.cache/mydotfiles/install-<fecha>.log` (se guardan los 20 últimos) con los comandos ejecutados, sus errores y el resultado de cada módulo.
@@ -41,6 +48,37 @@ Se puede ejecutar tantas veces como quieras porque solo aplica lo que falta:
 ./install.sh --tools eza,bat,croc tools  # herramientas CLI concretas
 ./install.sh -y ...           # sin confirmaciones
 ```
+
+### Comando `mydotfiles` y actualizaciones
+
+Cada ejecución de `install.sh` lo enlaza como `~/.local/bin/mydotfiles`, así que se puede usar desde cualquier carpeta. Tiene tres subcomandos; sin ninguno es `install` y las opciones de arriba siguen valiendo:
+
+```bash
+mydotfiles install [módulo...]   # lo de siempre: instala lo que falta, no actualiza
+mydotfiles status                # estado y, en azul, «↑ actualización» si hay versión nueva
+mydotfiles update                # TUI solo con lo que tiene actualización, ya marcado
+mydotfiles update tmux go        # solo esos módulos
+mydotfiles update -y             # todo lo desactualizado, sin TUI ni confirmaciones
+mydotfiles update --dry-run      # muestra lo que haría
+```
+
+`status` lanza las comprobaciones a la vez y tarda unos 2,5 s. Comprueba:
+
+- **brew**: los paquetes de cada Brewfile y las herramientas CLI, con `brew outdated` sobre el índice local. `update` hace antes `brew update`, así que puede encontrar alguna más.
+- **Rust**: `rustup check`.
+- **Plugins de tmux**: `git ls-remote` contra el commit local.
+- **Skills personales** (`agents/skills`): ficheros del repo que la copia de `~/.agents/skills` no tiene o tiene distintos. Lo que solo está en la copia no cuenta.
+- **Config de opencode `repo`**: si la config del repo ha cambiado desde que se copió (la marca `.mydotfiles-repo` guarda su huella).
+
+`update` actualiza solo lo desactualizado:
+
+- brew: `brew upgrade` de esos paquetes.
+- Plugins de tmux: se traen a la última versión del remoto (si tienen cambios locales, no se tocan).
+- **Rust y Go piden confirmación** y ejecutan `rustup update` o `brew upgrade go`. Go va con brew: con `GOTOOLCHAIN=auto`, cada proyecto descarga la versión que pida su `go.mod`.
+- Skills personales y config de opencode: enseña los ficheros distintos, pregunta una por una, hace backup en `~/.cache/mydotfiles/` y copia encima la versión del repo (lo propio de la máquina se queda).
+- Skills de terceros: `npx skills update -g` (skills.sh no tiene forma rápida de saber si hay versión nueva, así que se actualizan siempre que se ejecuta `update` sin módulos o con `agents`, `claude`, `opencode` o `gentleshell`).
+
+No se comprueban Claude Code ni Zed (se actualizan solos) ni los plugins de nvim (`:Lazy`).
 
 | Módulo | Plataforma | Por defecto | Qué hace |
 |---|---|---|---|

@@ -64,3 +64,30 @@ tmux_install() {
     log_info "Recarga la config con: prefix + R"
   fi
 }
+
+# Plugins con commits nuevos en su remoto (git ls-remote, en paralelo)
+tmux_outdated_start() {
+  local p
+  : >"$1/tmux"
+  for p in $TMUX_PLUGINS; do
+    git_check_remote "$TMUX_PLUGIN_DIR/$(basename "$p")" "$1/tmux" &
+  done
+}
+
+tmux_outdated() {
+  [[ -s "$OUTDATED_DIR/tmux" || -n "$(brewfile_outdated tmux)" ]]
+}
+
+tmux_update() {
+  local p
+  brew_upgrade_brewfiles tmux
+  if [[ ! -s "$OUTDATED_DIR/tmux" ]]; then
+    log_skip "Plugins de tmux al día"
+    return 0
+  fi
+  while read -r p; do
+    git_pull_clone "$TMUX_PLUGIN_DIR/$p"
+  done <"$OUTDATED_DIR/tmux"
+  [[ -n "${TMUX:-}" ]] && log_info "Recarga la config con: prefix + R"
+  return 0
+}

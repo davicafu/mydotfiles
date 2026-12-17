@@ -29,3 +29,29 @@ rust_install() {
     log_warn "También está la fórmula rust de brew: con rustup sobra (brew uninstall rust)"
   fi
 }
+
+rust_bin() {
+  if has "$1"; then echo "$1"; else echo "$HOME/.cargo/bin/$1"; fi
+}
+
+# rustup check: toolchains y rustup con versión nueva (sin descargar nada)
+rust_outdated_start() {
+  rust_ok || return 0
+  "$(rust_bin rustup)" check >"$1/rust" 2>/dev/null &
+}
+
+rust_outdated() { grep 'update available' "$OUTDATED_DIR/rust" >/dev/null 2>&1; }
+
+rust_update() {
+  if ! rust_outdated; then
+    log_skip "Rust al día"
+    return 0
+  fi
+  grep 'update available' "$OUTDATED_DIR/rust" | while read -r line; do log_info "$line"; done
+  if confirm "¿Actualizar Rust con rustup update?"; then
+    run "$(rust_bin rustup)" update
+    log_ok "Rust actualizado"
+  else
+    log_skip "Rust sin actualizar"
+  fi
+}

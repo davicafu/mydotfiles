@@ -33,3 +33,4 @@ gentleshell_install() {
     agents_setup gentleshell
   fi
 }
+gentleshell_brewfiles() { echo gentleai; }

@@ -424,3 +424,65 @@ agents_install() {
   done
   [[ -n "$found" ]] || log_info "No hay agentes instalados: solo la base en ~/.agents"
 }
+
+# ── Actualización ────────────────────────────────────────────────────────────
+
+# Ficheros de una skill del repo que su copia en ~/.agents/skills no tiene o
+# tiene distintos. Lo que solo está en la copia (añadido en la máquina) no
+# cuenta.
+agents_skill_changed_files() {
+  local s="$1" f
+  (cd "$DOTFILES/agents/skills/$s" && find . -type f ! -name .DS_Store) | LC_ALL=C sort |
+    while read -r f; do
+      cmp -s "$DOTFILES/agents/skills/$s/$f" "$HOME/.agents/skills/$s/$f" || echo "${f#./}"
+    done
+}
+
+# Skills personales con cambios en el repo. Las que faltan no cuentan: eso lo
+# instala install.
+agents_skills_changed() {
+  local s
+  for s in $(agents_skills); do
+    [[ -d "$HOME/.agents/skills/$s" ]] || continue
+    [[ -n "$(agents_skill_changed_files "$s")" ]] && echo "$s"
+  done
+  return 0
+}
+
+agents_outdated() { [[ -n "$(agents_skills_changed)" ]]; }
+
+# Una a una, con confirmación y backup: la copia puede tener cambios hechos
+# en la máquina que aún no están en el repo. Se copian encima los ficheros
+# del repo; lo que solo tiene la copia se queda. Las de terceros se
+# actualizan al final (agents_post_update).
+agents_update() {
+  local s copy bdir="$LOG_DIR/skills-backup-$TIMESTAMP" changed
+  changed="$(agents_skills_changed)"
+  if [[ -z "$changed" ]]; then
+    log_skip "Skills personales al día"
+    return 0
+  fi
+  for s in $changed; do
+    copy="$HOME/.agents/skills/$s"
+    log_info "Skill $s, distintos en el repo:"
+    agents_skill_changed_files "$s" | sed 's/^/      /'
+    if ! confirm "¿Actualizar la skill $s con la del repo? (se hace backup de la copia)"; then
+      log_skip "Skill $s sin actualizar"
+      continue
+    fi
+    run mkdir -p "$bdir"
+    run cp -R "$copy" "$bdir/"
+    run cp -R "$DOTFILES/agents/skills/$s/." "$copy/"
+    log_ok "Skill $s actualizada (backup en $bdir/$s)"
+  done
+}
+
+# Tras mydotfiles update: las skills de terceros siempre, porque skills.sh no
+# tiene forma rápida de saber si hay versión nueva.
+agents_post_update() {
+  [[ -d "$HOME/.agents/skills" ]] || return 0
+  gum style --bold --foreground 212 --margin "1 0 0 0" "▸ skills de terceros"
+  log_file "----- skills de terceros"
+  agents_packs_update
+  agents_packs_restrict
+}

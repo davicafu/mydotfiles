@@ -83,7 +83,8 @@ opencode_copy_repo() {
   run mkdir -p "$cfg"
   run sh -c 'src=$1 dst=$2; shift 2; tar -C "$src" -cf - "$@" . | tar -C "$dst" -xpf -' \
     sh "$DOTFILES/opencode" "$cfg" "${excludes[@]}"
-  run touch "$cfg/$OPENCODE_REPO_MARKER"
+  # La marca guarda la huella del repo copiado: update sabe si ha cambiado
+  if [[ "$DRY_RUN" != 1 ]]; then opencode_repo_hash >"$cfg/$OPENCODE_REPO_MARKER"; fi
   log_ok "Config del repo copiada a $cfg"
   log_info "Los cambios en $cfg no van al repo: para guardarlos, cópialos a mano a $DOTFILES/opencode"
 }
@@ -153,4 +154,81 @@ opencode_install() {
   fi
   # Skills e instrucciones globales (módulo agents), ya con la config puesta
   agents_setup opencode
+}
+
+# ── Actualización ────────────────────────────────────────────────────────────
+
+opencode_brewfiles() {
+  if [[ "$(opencode_target_variant)" == repo ]]; then echo "opencode engram"; else echo opencode; fi
+}
+
+# Ficheros de la config del repo, sin lo que no se copia
+opencode_repo_files() {
+  (cd "$DOTFILES/opencode" && find . \( -name node_modules -o -name '.mydotfiles-*' -o -name '*.backup-*' \
+    -o -path ./cli.json -o -path ./service.json \) -prune -o -type f -print) | LC_ALL=C sort
+}
+
+# Huella del contenido de la config del repo
+opencode_repo_hash() {
+  opencode_repo_files | (cd "$DOTFILES/opencode" && while read -r f; do
+    printf '%s  %s\n' "$(cksum <"$f")" "$f"
+  done) | cksum | awk '{print $1}'
+}
+
+# Ficheros del repo que la copia no tiene o tiene distintos
+opencode_changed_files() {
+  local cfg f
+  cfg="$(opencode_config)"
+  opencode_repo_files | while read -r f; do
+    cmp -s "$DOTFILES/opencode/$f" "$cfg/$f" || echo "${f#./}"
+  done
+}
+
+# La config del repo ha cambiado desde que se copió. Copias antiguas sin
+# huella: se comparan los ficheros (avisa también de cambios de la máquina).
+opencode_config_outdated() {
+  local stamp cfg
+  cfg="$(opencode_config)"
+  [[ "$(opencode_current_variant)" == repo ]] || return 1
+  stamp="$(cat "$cfg/$OPENCODE_REPO_MARKER" 2>/dev/null)"
+  if [[ -n "$stamp" ]]; then
+    [[ "$stamp" != "$(opencode_repo_hash)" ]]
+  else
+    [[ -n "$(opencode_changed_files)" ]]
+  fi
+}
+
+opencode_outdated() {
+  [[ -n "$(brewfile_outdated $(opencode_brewfiles))" ]] || opencode_config_outdated
+}
+
+# Paquetes con brew y, si la config del repo cambió, la vuelve a copiar
+# encima (lo propio de la máquina se queda) tras confirmar y hacer backup.
+opencode_update() {
+  local cfg changed bdir
+  cfg="$(opencode_config)"
+  # shellcheck disable=SC2046
+  brew_upgrade_brewfiles $(opencode_brewfiles)
+  if ! opencode_config_outdated; then
+    log_skip "Config de opencode al día"
+    return 0
+  fi
+  changed="$(opencode_changed_files)"
+  if [[ -z "$changed" ]]; then
+    # Mismo contenido que el repo: solo falta la huella
+    [[ "$DRY_RUN" == 1 ]] || opencode_repo_hash >"$cfg/$OPENCODE_REPO_MARKER"
+    log_skip "Config de opencode al día"
+    return 0
+  fi
+  log_info "Ficheros de la config del repo distintos en $cfg:"
+  echo "$changed" | sed 's/^/      /'
+  if ! confirm "¿Copiar la config del repo sobre $cfg? (se hace backup antes)"; then
+    log_skip "Config de opencode sin actualizar"
+    return 0
+  fi
+  bdir="$LOG_DIR/opencode-config-backup-$TIMESTAMP"
+  run mkdir -p "$bdir"
+  run cp -R "$cfg" "$bdir/"
+  log_warn "Backup: $cfg → $bdir/"
+  opencode_copy_repo "$cfg"
 }
