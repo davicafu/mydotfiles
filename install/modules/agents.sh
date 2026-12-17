@@ -15,7 +15,7 @@
 #                `instructions` en opencode.json (variante repo) o con
 #                AGENTS.md enlazado en ~/.config/opencode (variante limpia)
 #   pi           lee ~/.agents/skills; AGENTS.md enlazado en ~/.pi/agent
-#   gentleshell  igual que pi, en ~/.gentle-shell/agent
+#   gentleshell  igual que pi, en ~/.gentle-shell/shell/agent
 # Los módulos claude, opencode y gentleshell lo hacen al instalarse; este
 # módulo lo hace para todos los agentes que encuentre, también los que no
 # instaló este repo. Un AGENTS.md que ya existe no se toca. El AGENTS.md de
@@ -56,14 +56,14 @@ agents_skills() {
   done
 }
 
-# Agentes de la máquina. claude_ok y gentleshell_ok vienen de sus módulos y
+# Agentes de la máquina. claude_ok y gentleshell_ok vienen de sus módulos;
 # miran también ~/.local/bin, que justo tras instalar aún no está en el PATH.
 agents_present() {
   case "$1" in
     claude) claude_ok || [[ -d "$HOME/.claude" ]] ;;
     opencode) has opencode || [[ -d "$CONFIG_DIR/opencode" ]] ;;
     pi) has pi || [[ -d "$HOME/.pi/agent" ]] ;;
-    gentleshell) gentleshell_ok || [[ -d "$HOME/.gentle-shell/agent" ]] ;;
+    gentleshell) gentleshell_ok ;;
   esac
 }
 
@@ -176,7 +176,7 @@ agents_opencode_install() {
 agents_pi_md() {
   case "$1" in
     pi) echo "$HOME/.pi/agent/AGENTS.md" ;;
-    gentleshell) echo "$HOME/.gentle-shell/agent/AGENTS.md" ;;
+    gentleshell) echo "$GENTLESHELL_AGENT/AGENTS.md" ;;
   esac
 }
 
