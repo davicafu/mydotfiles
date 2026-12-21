@@ -40,8 +40,22 @@ GENTLESHELL_CLAUDE_PKG="pi-claude-subscription"
 
 gentleshell_ok() { [[ -x "$GENTLESHELL_TARGET/bin/gentle-shell" ]]; }
 
+# Finder deja .DS_Store en las carpetas que abres, y Gentle Shell se niega a
+# arrancar si encuentra en su instalación algo que no puso él ("global
+# provision refused: foreign or nonphysical object"). Sale como conflicto y la
+# instalación los borra. Hasta 8 niveles, para que status siga siendo rápido.
+gentleshell_dsstore() {
+  [[ -n "$(find "$GENTLESHELL_DIR" -maxdepth 8 -name .DS_Store -print -quit 2>/dev/null)" ]]
+}
+
 gentleshell_status() {
-  if gentleshell_ok; then agents_setup_status gentleshell; else echo pending; fi
+  if ! gentleshell_ok; then
+    echo pending
+  elif gentleshell_dsstore; then
+    echo conflict
+  else
+    agents_setup_status gentleshell
+  fi
 }
 
 # Instala con un gentle-ai temporal en $1
@@ -62,6 +76,11 @@ gentleshell_install() {
   local tmp rc=0
   if gentleshell_ok; then
     log_skip "Gentle Shell ya instalado en $GENTLESHELL_TARGET"
+    if gentleshell_dsstore; then
+      log_warn "Hay .DS_Store de Finder en $GENTLESHELL_DIR: Gentle Shell no arranca con ellos"
+      run find "$GENTLESHELL_DIR" -name .DS_Store -delete
+      log_ok ".DS_Store borrados"
+    fi
   else
     if [[ "$GENTLESHELL_DIR" == "$HOME" || -z "$GENTLESHELL_DIR" ]]; then
       log_err "La carpeta de Gentle Shell no puede ser el home (se pone en 0700): usa p. ej. ~/.gentleshell"
