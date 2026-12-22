@@ -16,7 +16,8 @@ Before acting, match the task to a skill and load it; its steps replace your def
 | Task | Skill |
 |---|---|
 | Reviewing someone's PR or branch | `thermo-nuclear-code-quality-review`, plus `council-review` (standard depth; deep only when I ask) for a second, independent read |
-| Live production problem on ClickHouse | `clickhouse-cloud-ops` |
+| Live production problem on ClickHouse | `factorial-clickhouse-ops` (diagnosis); the fix it leads to goes through `factorial-clickhouse` |
+| Changing ClickHouse at Factorial: schema, query, migration, MV/RMV, Query Endpoint, users or row policies | `factorial-clickhouse` (prove the change before it ships); `clickhouse-best-practices` for generic rules |
 | Standup summary of a day's work | `daily` |
 | Bug, failing test, unexpected behaviour, regression | `diagnosing-bugs` |
 | Writing, fixing or refactoring code: smallest change that fully solves it | `ponytail` |

@@ -218,7 +218,6 @@ Skills personales de `agents/skills`:
 |---|---|
 | `thermo-nuclear-code-quality-review` | revisión de PRs muy estricta, centrada en mantenibilidad |
 | `council-review` | la misma revisión con tres revisores independientes y conciliación (los lanza con `pi`, o con `gentle-shell` si no hay `pi`) |
-| `clickhouse-cloud-ops` | diagnóstico de problemas en producción de ClickHouse Cloud, en solo lectura. Los accesos de cada organización van en `references/access.md`, que no se incluye |
 | `daily` | resumen diario para el standup a partir del historial de Claude Code y git |
 
 Packs de skills de terceros, que no están en el repo (`AGENTS_PACKS` en `install/modules/agents.sh`):
