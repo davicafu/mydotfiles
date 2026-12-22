@@ -220,6 +220,8 @@ Skills personales de `agents/skills`:
 | `council-review` | la misma revisión con tres revisores independientes y conciliación (los lanza con `pi`, o con `gentle-shell` si no hay `pi`) |
 | `daily` | resumen diario para el standup a partir del historial de Claude Code y git |
 
+`agents/skills-archive/` guarda skills que no se instalan, para copiarlas a mano a `~/.agents/skills/` cuando hagan falta. `clickhouse-cloud-ops` es la versión genérica (sin accesos de ninguna organización) de la que en Factorial vive como `factorial-clickhouse-ops` en factorialco/factorial-skills.
+
 Packs de skills de terceros, que no están en el repo (`AGENTS_PACKS` en `install/modules/agents.sh`):
 
 | Pack | Cuándo | Para qué |
